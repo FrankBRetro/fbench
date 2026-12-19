@@ -356,7 +356,7 @@ short blit_report(const char *path, const RESULT *off, const RESULT *on)
             short k = (short)best_i[i];
             char nm[60];
             need(r, 14);
-            sprintf(nm, "%s  [%s]", tests[k].name, group_name[tests[k].group]);
+            sprintf(nm, "%s  [%s]", test_name(k), group_name[tests[k].group]);
             pdf_text(r->p, LM + 10, r->y, PF_HELV, 9, nm, 30, 30, 30);
             fmt_pct(a, best_v[i]);
             pdf_text_r(r->p, 330, r->y, PF_COURB, 9, a, 44, 120, 44);
@@ -398,7 +398,7 @@ short blit_report(const char *path, const RESULT *off, const RESULT *on)
             need(r, 14);
             row = r->y;
             if (((row - TOPY) / 13) & 1) pdf_rect(r->p, LM - 2, row - 9, RM - LM + 4, 13, 246, 248, 252);
-            pdf_fit(PF_HELV, 8, tests[i].name, 140, nm, sizeof(nm));
+            pdf_fit(PF_HELV, 8, test_name(i), 140, nm, sizeof(nm));
             pdf_text(r->p, LM, row, PF_HELV, 8, nm, 20, 20, 20);
             if (off[i].state == RS_OK) fmt_score(a, off[i].score); else strcpy(a, off[i].state == RS_NA ? "n/a" : "-");
             if (on[i].state == RS_OK)  fmt_score(b, on[i].score);  else strcpy(b, on[i].state == RS_NA ? "n/a" : "-");
@@ -450,11 +450,11 @@ short blit_report(const char *path, const RESULT *off, const RESULT *on)
             sprintf(cl[nl++], "Overall: %s, %d tests", a, tcnt);
             if (best >= 0 && bestp >= 105) {
                 speed_words(a, bestp);
-                sprintf(cl[nl++], "Biggest gain: %s, %s", tests[best].name, a);
+                sprintf(cl[nl++], "Biggest gain: %s, %s", test_name(best), a);
             }
             if (worst >= 0 && worstp <= 95) {
                 speed_words(a, worstp);
-                sprintf(cl[nl++], "Biggest loss: %s, %s", tests[worst].name, a);
+                sprintf(cl[nl++], "Biggest loss: %s, %s", test_name(worst), a);
             }
             sprintf(cl[nl++], "No real difference (within 5%%): %d of %d tests", same, tcnt);
             need(r, 70 + 15 * nl);              /* keep the block on one page */
@@ -523,12 +523,12 @@ short conclusion_lines(const BASELINE *b, char (*lines)[CONC_W], short max)
     if (best >= 0) {
         speed_words(w1, bestp);
         sprintf(lines[n++], "%s: %s, %s", bestp >= 100 ? "Furthest ahead" : "Least behind",
-                tests[best].name, w1);
+                test_name(best), w1);
     }
     if (worst >= 0 && worst != best) {
         speed_words(w1, worstp);
         sprintf(lines[n++], "%s: %s, %s", worstp >= 100 ? "Least ahead" : "Furthest behind",
-                tests[worst].name, w1);
+                test_name(worst), w1);
     }
     return n;
 }
@@ -697,7 +697,7 @@ short machine_report(const char *path)
             row = r->y;
             if (((row - TOPY) / rh) & 1)
                 pdf_rect(r->p, LM - 2, row - (b ? 11 : 9), RM - LM + 4, rh, 246, 248, 252);
-            pdf_fit(PF_HELV, 8, tests[i].name, b ? BX_OPS - LM - 40 : 150, nm, sizeof(nm));
+            pdf_fit(PF_HELV, 8, test_name(i), b ? BX_OPS - LM - 40 : 150, nm, sizeof(nm));
             pdf_text(r->p, LM, row, PF_HELV, 8, nm, 20, 20, 20);
             switch (res[i].state) {
             case RS_OK:   fmt_score(a, res[i].score); break;
@@ -1155,7 +1155,7 @@ static void results_table(REP *r, const PROF *pr, short np, short mode)
                 need(r, 12);
                 row = r->y;
                 if (((row - TOPY) / 12) & 1) pdf_rect(r->p, LM - 2, row - 8, RM - LM + 4, 12, 246, 248, 252);
-                pdf_fit(PF_HELV, 8, tests[i].name, mode == 2 ? namew - 40 : namew - 4, nm, sizeof(nm));
+                pdf_fit(PF_HELV, 8, test_name(i), mode == 2 ? namew - 40 : namew - 4, nm, sizeof(nm));
                 pdf_text(r->p, LM, row, PF_HELV, 8, nm, 20, 20, 20);
                 if (mode == 2)
                     pdf_text(r->p, LM + namew - 34, row, PF_HELV, 7, nc_label[norm_class(tests[i].key)], 110, 110, 110);

@@ -283,6 +283,50 @@ PC GEM (FreeGEM / OpenGEM on DOS)
   STE16BLT.FBP - also built in as baseline A - CWSDPMI, this file, the
   licences).
 
+STREX SCRIPTING  (port FBENCH.1; MiNT, MagiC or Geneva; not on PC GEM)
+  STREX is the Atari's ARexx. With its REXXD running, Fbench has a port,
+  FBENCH.1, so scripts can run its tests and time their own work across
+  programs. On plain TOS Fbench runs as before, without a port (and
+  STREX=OFF in the environment turns it off anywhere). Return codes are
+  ARexx's: 0 done, 5 not possible now, 10 failed, 20 unknown command.
+  With OPTIONS RESULTS, RESULT holds the answer.
+    VERSION               RESULT: "Fbench 1.4.x"
+    TESTS                 RESULT: the test keys, separated by spaces
+    RUN [ALL | key...]    runs the selected tests, all, or the named ones;
+                          RESULT: how many have results
+    SCORE key             RESULT: operations a second of a test run
+    REPORT file           the text report, as File > Export report
+    QUIT
+  Timing a workflow (the 200 Hz system clock, 5 ms steps):
+    FLOW name             a new workflow: forgets earlier times
+    FLOWSTART             a run starts
+    FLOWSTEP name         the step since the last mark ends; RESULT: ms
+    FLOWSTOP              the run ends; RESULT: its ms
+    FLOWVALUE name v [u]  keeps a measurement, e.g. CPU use from TaskMan:
+                          FLOWVALUE "EdWord CPU" 42.5 %
+    FLOWNOTE text         a line for the report's notes
+    FLOWINFO              RESULT: "runs min average max" in ms
+    FLOWTITLE text        the report's heading (default "Workflow
+                          automation report")
+  Labels, for the reports (all of them, and the results window):
+    LABEL name text       what the reports call a step, a measurement or
+                          one of Fbench's own tests (by its key, see TESTS):
+                          LABEL EDCPU EdWord CPU, average (TaskMan)
+                          LABEL TEXT8 GDOS text at 8 points
+                          RESULT: TEST or FLOW. Without text the label goes.
+                          Labels last until Fbench quits; a label can be
+                          set before its step or measurement first comes.
+    FLOWREPORT file       the report: PDF when the name ends in .PDF, text
+                          otherwise. Runs, min/average/median/max, each
+                          step's share, measurements, notes, every run
+                          as a bar, the system, and every step of every
+                          run with its time, the run's time so far and
+                          the time since FLOW (the cumulative time of the
+                          whole test).
+  Example scripts are in strex\: FBRUN.REX runs tests and saves the
+  report, FBTIME.REX times a loop of REXX arithmetic. The STREX SDK's
+  WORKFLOW.REX times EdWord, FPaint, FView and TaskMan working together.
+
 NOTES
   * Each test does its operation once, untimed, before timing starts, so
     one-off costs don't land in the 1 s measurement - e.g. XGDOS builds

@@ -27,6 +27,23 @@ short find_test(const char *key)
     return -1;
 }
 
+/* labels for the tests, set by scripts (fbrexx.c): reports and the
+   results window show them instead of the tests' own names */
+static char test_label[MAX_TESTS][28];
+
+const char *test_name(short i)
+{
+    return test_label[i][0] ? test_label[i] : tests[i].name;
+}
+
+void test_set_label(short i, const char *label)
+{
+    if (i < 0 || i >= MAX_TESTS) return;
+    if (!label) label = "";
+    strncpy(test_label[i], label, sizeof test_label[i] - 1);
+    test_label[i][sizeof test_label[i] - 1] = 0;
+}
+
 void fmt_score(char *buf, long v)
 {
     if (v < 0)            strcpy(buf, "-");
@@ -257,9 +274,9 @@ short profile_save(const char *path)
             char sv[64];
             fmt_score(vmn, res[i].smin); fmt_score(vmx, res[i].smax);
             sprintf(sv, "%s %s %s", v, vmn, vmx);
-            fprintf(f, "%-12s=%-26s ; %s (%d runs)\n", tests[i].key, sv, tests[i].name, res[i].runs);
+            fprintf(f, "%-12s=%-26s ; %s (%d runs)\n", tests[i].key, sv, test_name(i), res[i].runs);
         } else
-            fprintf(f, "%-12s=%-10s ; %s\n", tests[i].key, v, tests[i].name);
+            fprintf(f, "%-12s=%-10s ; %s\n", tests[i].key, v, test_name(i));
         n++;
     }
     fclose(f);
@@ -348,7 +365,7 @@ short report_export(const char *path)
             case RS_FAIL: strcpy(v, "failed"); break;
             default:      strcpy(v, "-"); break;
             }
-            sprintf(line, "%-26.26s %10s", tests[i].name, v);
+            sprintf(line, "%-26.26s %10s", test_name(i), v);
             for (b = 0; b < MAX_BASE; b++) {
                 long bv;
                 char bs[20], ps[16];
@@ -424,7 +441,7 @@ short report_export(const char *path)
             {
                 const char *lb = norm_label(norm_class(tests[i].key));
                 if (!strcmp(lb, "dim\xB2")) lb = "dim2";        /* plain ASCII file */
-                fprintf(f, "%-26.26s %5ld%% %6s %-6s %s\n", tests[i].name, pct, ns, lb, bar);
+                fprintf(f, "%-26.26s %5ld%% %6s %-6s %s\n", test_name(i), pct, ns, lb, bar);
             }
             sum += pct; cnt++;
             if (np >= 0) { nsum += np; ncnt++; }

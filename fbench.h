@@ -206,7 +206,17 @@ void  baseline_clear(void);
 short profile_save(const char *path);
 short report_export(const char *path);
 short find_test(const char *key);
+/* a test's name as shown and reported: its label if one is set (STREX's
+   LABEL), else its own name */
+const char *test_name(short i);
+void  test_set_label(short i, const char *label);     /* NULL or "": none */
 void  fmt_score(char *buf, long v);
+
+/* ---- the STREX port (fbrexx.c; not on PC GEM) ---- */
+void  fb_run(short all);                /* Run all / Run selected, as the menu */
+short fb_export(const char *path);      /* File > Export report, without asking */
+void  fb_rexx_open(void);
+void  fb_rexx_close(void);
 
 /* ---- system info (sysinfo.c) ---- */
 extern char  sysline[MAX_SYS][SYS_W + 2];

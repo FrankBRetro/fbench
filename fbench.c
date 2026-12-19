@@ -3,6 +3,10 @@
  * fbench.c : application start-up, menu, windows, event handling
  */
 #include "fbench.h"
+#ifndef PCGEM
+#include "rexxst.h"
+extern RxsPort *fb_port;
+#endif
 
 /* Under MultiTOS the AES runs on the calling program's stack, so deep AES
    work (window redraws, objc_draw, form_dial redraw handling) needs room on
@@ -439,7 +443,7 @@ static void draw_result_row(short r, short x, short y, short w, short lh, const 
         if (rs->sel)
             fill(bx + 2, by + 2, bs - 4, bs - 4, PEN_OR_FG(pen.good), FIS_SOLID, 1);
 
-        txt(x + L->cname * char_w, ty, tests[code].name, L->wname, 1, 0);
+        txt(x + L->cname * char_w, ty, test_name(code), L->wname, 1, 0);
 
         if (code == cur_run)            strcpy(buf, " running");
         else if (rs->state == RS_OK)  { char v[20]; fmt_score(v, rs->score); sprintf(buf, "%9s", v); }
@@ -1357,6 +1361,25 @@ static void compare_profiles(void)
     form_alert(1, msg);
 }
 
+/* Run all / Run selected (the menu, and STREX's RUN) */
+void fb_run(short all)
+{
+    run_tests(all);
+    update_res_info();
+    if (wins[WN_RESULTS].h > 0) wind_set_str(wins[WN_RESULTS].h, WF_INFO, res_info);
+    results_changed();
+}
+
+/* the text report, to a file named by a script */
+short fb_export(const char *path)
+{
+    short ok;
+    prog_open(" Fbench: export report ");
+    ok = report_export(path);
+    prog_close();
+    return ok;
+}
+
 static void do_cmd(short cmd)
 {
     char path[220];
@@ -1408,10 +1431,7 @@ static void do_cmd(short cmd)
         break;
     case C_RUNALL:
     case C_RUNSEL:
-        run_tests(cmd == C_RUNALL);
-        update_res_info();
-        if (wins[WN_RESULTS].h > 0) wind_set_str(wins[WN_RESULTS].h, WF_INFO, res_info);
-        results_changed();
+        fb_run(cmd == C_RUNALL);
         break;
     case C_SELALL:  select_group(-1); break;
     case C_SELNONE: select_group(-2); break;
@@ -1523,10 +1543,16 @@ static void do_key(short key, short kstate)
 
 static void handle_message(short *msg)
 {
-    WIN *w = win_find(msg[3]);
+    WIN *w;
     GRECT r;
     short vis;
 
+#ifndef PCGEM
+    /* STREX first (msg[3] isn't a window); while tests run, commands
+       wait for the event loop */
+    if (fb_port && (busy ? rxs_message_later(fb_port, msg) : rxs_message(fb_port, msg))) return;
+#endif
+    w = win_find(msg[3]);
     switch (msg[0]) {
     case MN_SELECTED:
         /* un-highlight the title first: a command may run for minutes and
@@ -1685,12 +1711,19 @@ static void event_loop(void)
     short msg[8], mx, my, mb, ks, key, clicks, ev;
 
     while (!quit_app) {
-        ev = evnt_multi(MU_MESAG | MU_KEYBD | MU_BUTTON,
+        short tm = 0;
+#ifndef PCGEM
+        if (rxs_pending(fb_port)) tm = MU_TIMER;        /* script commands kept */
+#endif
+        ev = evnt_multi(MU_MESAG | MU_KEYBD | MU_BUTTON | tm,
                         2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                         msg, 0L, &mx, &my, &mb, &ks, &key, &clicks);
         if (ev & MU_MESAG)  handle_message(msg);
         if (ev & MU_KEYBD)  do_key(key, ks);
         if (ev & MU_BUTTON) handle_click(mx, my);
+#ifndef PCGEM
+        if (!busy) rxs_idle(fb_port);
+#endif
     }
 }
 
@@ -1789,6 +1822,9 @@ int main(void)
     menu_bar(menu_tree, 1);
     if (multitask || _AESversion >= 0x0400)
         menu_register(app_id, "  Fbench");
+#ifndef PCGEM
+    fb_rexx_open();                     /* FBENCH.1, where STREX can work */
+#endif
 
     graf_mouse(BUSY_BEE, NULL);
     init_path();
@@ -1809,6 +1845,9 @@ int main(void)
 
     /* each quit step leaves a breadcrumb in FBLAST.LOG, so a crash while
        quitting names the call that crashed; the file is removed at the end */
+#ifndef PCGEM
+    fb_rexx_close();
+#endif
     crumb_text("quit 1/6: closing windows");
     for (i = 0; i < NWIN; i++) win_close(&wins[i]);
     crumb_text("quit 2/6: menu_bar(tree, 0)");

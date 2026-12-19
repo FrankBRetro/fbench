@@ -21,7 +21,7 @@ STRIP   = $(CROSS)strip
 CFLAGS  = -m68000 -O2 -fomit-frame-pointer -Wall
 LDLIBS  = -lgem
 
-SRCS    = fbench.c tests.c sysinfo.c report.c pdf.c pdfrep.c cpu.c refbase.c
+SRCS    = fbench.c tests.c sysinfo.c report.c pdf.c pdfrep.c cpu.c refbase.c fbrexx.c rxsdk.c
 OBJS    = $(SRCS:%.c=obj/%.o)
 DOBJS   = $(SRCS:%.c=obj-debug/%.o)
 
@@ -56,11 +56,11 @@ $(DEBUG): $(DOBJS) version.c VERSION BUILD
 refbase.c: baseline/STE16BLT.FBP tools/mkref.sh
 	sh tools/mkref.sh $< > $@
 
-obj/%.o: %.c fbench.h pdf.h
+obj/%.o: %.c fbench.h pdf.h rexxst.h
 	@mkdir -p obj
 	$(CC) $(CFLAGS) -c $< -o $@
 
-obj-debug/%.o: %.c fbench.h pdf.h
+obj-debug/%.o: %.c fbench.h pdf.h rexxst.h
 	@mkdir -p obj-debug
 	$(CC) $(CFLAGS) -DFB_DEBUG=1 -c $< -o $@
 
@@ -73,6 +73,7 @@ dist: $(RELEASE) $(DEBUG)
 	@mkdir -p dist
 	rm -f dist/fbench-$(VER).zip dist/fbench-$(VER)-debug.zip
 	zip -j -X dist/fbench-$(VER).zip $(RELEASE) README.TXT LICENSE
+	zip -X dist/fbench-$(VER).zip strex/*.REX
 	zip -j -X dist/fbench-$(VER)-debug.zip $(DEBUG) README.TXT LICENSE
 	@echo "dist/fbench-$(VER).zip and dist/fbench-$(VER)-debug.zip ready"
 	@if [ -f release/FBENCH.APP ]; then \
