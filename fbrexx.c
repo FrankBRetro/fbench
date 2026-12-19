@@ -321,6 +321,8 @@ static short report_txt(const char *path)
 
 static short report_pdf(const char *path)
 {
+    /* text big enough to read on a screen as well as on paper: 11 pt
+     * body, 13 pt headings */
     PDF *p = pdf_create(path);
     char date[24], s[160], a[20], b[20], c[20];
     short i, y;
@@ -329,104 +331,109 @@ static short report_pdf(const char *path)
     date_now(date);
     sysinfo_collect();
     pdf_page(p);
-    pdf_rect(p, 0, 0, PDF_W, 70, 40, 70, 120);
-    pdf_fit(PF_HELVB, 18, flow_title, PDF_W - 80, s, sizeof s);
-    pdf_text(p, 40, 32, PF_HELVB, 18, s, 255, 255, 255);
+    pdf_rect(p, 0, 0, PDF_W, 76, 40, 70, 120);
+    pdf_fit(PF_HELVB, 20, flow_title, PDF_W - 80, s, sizeof s);
+    pdf_text(p, 40, 36, PF_HELVB, 20, s, 255, 255, 255);
     sprintf(s, "Fbench %s  -  %s", FB_VERSION, date);
-    pdf_text(p, 40, 54, PF_HELV, 10, s, 220, 230, 255);
-    y = 96;
-    pdf_fit(PF_HELVB, 13, flow_name[0] ? flow_name : "(unnamed)", PDF_W - 80, s, sizeof s);
-    pdf_text(p, 40, y, PF_HELVB, 13, s, 0, 0, 0);
-    y += 16;
+    pdf_text(p, 40, 60, PF_HELV, 11, s, 220, 230, 255);
+    y = 104;
+    pdf_fit(PF_HELVB, 15, flow_name[0] ? flow_name : "(unnamed)", PDF_W - 80, s, sizeof s);
+    pdf_text(p, 40, y, PF_HELVB, 15, s, 0, 0, 0);
+    y += 18;
     sprintf(s, "Driven by a STREX script through port %s; times on the 200 Hz system clock (5 ms steps).",
             rxs_name(fb_port));
-    pdf_text(p, 40, y, PF_HELV, 9, s, 80, 80, 80);
-    y += 22;
+    pdf_fit(PF_HELV, 10, s, PDF_W - 80, s, sizeof s);
+    pdf_text(p, 40, y, PF_HELV, 10, s, 80, 80, 80);
+    y += 26;
 
-    pdf_text(p, 40, y, PF_HELVB, 11, "Summary", 40, 70, 120);
-    y += 14;
-    if (!nall) { pdf_text(p, 50, y, PF_HELV, 10, "No runs timed.", 0, 0, 0); y += 14; }
+    pdf_text(p, 40, y, PF_HELVB, 13, "Summary", 40, 70, 120);
+    y += 18;
+    if (!nall) { pdf_text(p, 50, y, PF_HELV, 11, "No runs timed.", 0, 0, 0); y += 16; }
     else {
         avg = iter_sum / nall;
         sprintf(s, "%ld runs, %ld.%03ld s in total; %ld runs a minute", nall, MS(iter_sum) / 1000,
                 MS(iter_sum) % 1000, iter_sum ? 60L * 200L * nall / iter_sum : 0L);
-        pdf_text(p, 50, y, PF_HELV, 10, s, 0, 0, 0);
-        y += 14;
+        pdf_text(p, 50, y, PF_HELV, 11, s, 0, 0, 0);
+        y += 16;
         sprintf(s, "Per run: min %ld ms, average %ld ms, median %ld ms, max %ld ms",
                 MS(iter_min), MS(avg), MS(median()), MS(iter_max));
-        pdf_text(p, 50, y, PF_HELV, 10, s, 0, 0, 0);
-        y += 14;
+        pdf_text(p, 50, y, PF_HELV, 11, s, 0, 0, 0);
+        y += 16;
     }
-    y += 8;
+    y += 10;
     if (nsteps) {
         long top = 1;
         for (i = 0; i < nsteps; i++) if (steps[i].sum / steps[i].n > top) top = steps[i].sum / steps[i].n;
-        pdf_text(p, 40, y, PF_HELVB, 11, "Steps (average per run)", 40, 70, 120);
-        y += 14;
+        if (y > PDF_H - 50 - 16 * nsteps) { pdf_page(p); y = 50; }
+        pdf_text(p, 40, y, PF_HELVB, 13, "Steps (average per run)", 40, 70, 120);
+        y += 18;
         for (i = 0; i < nsteps; i++) {
             STAT *t = &steps[i];
             long av = t->sum / t->n;
-            pdf_fit(PF_HELV, 9, lab(t->name), 190, s, sizeof s);
-            pdf_text(p, 50, y, PF_HELV, 9, s, 0, 0, 0);
-            pdf_rect(p, 245, y - 8, (short)(1 + av * 200 / top), 9, 70, 130, 200);
+            pdf_fit(PF_HELV, 11, lab(t->name), 205, s, sizeof s);
+            pdf_text(p, 50, y, PF_HELV, 11, s, 0, 0, 0);
+            pdf_rect(p, 262, y - 9, (short)(1 + av * 150 / top), 10, 70, 130, 200);
             sprintf(s, "%ld ms (%ld-%ld)", MS(av), MS(t->min), MS(t->max));
-            pdf_text(p, 455, y, PF_HELV, 9, s, 0, 0, 0);
-            y += 13;
+            pdf_text_r(p, PDF_W - 40, y, PF_HELV, 11, s, 0, 0, 0);
+            y += 16;
         }
-        y += 8;
+        y += 10;
     }
     if (nvals) {
-        pdf_text(p, 40, y, PF_HELVB, 11, "Measurements", 40, 70, 120);
-        y += 14;
+        if (y > PDF_H - 50 - 16 * nvals) { pdf_page(p); y = 50; }
+        pdf_text(p, 40, y, PF_HELVB, 13, "Measurements", 40, 70, 120);
+        y += 18;
         for (i = 0; i < nvals; i++) {
             STAT *t = &vals[i];
-            pdf_fit(PF_HELV, 9, lab(t->name), 190, s, sizeof s);
-            pdf_text(p, 50, y, PF_HELV, 9, s, 0, 0, 0);
+            pdf_fit(PF_HELV, 11, lab(t->name), 205, s, sizeof s);
+            pdf_text(p, 50, y, PF_HELV, 11, s, 0, 0, 0);
             if (t->n == 1) sprintf(s, "%s %s", fmt100(t->sum, a), t->unit);
             else sprintf(s, "%ld samples: min %s, average %s, max %s %s", t->n, fmt100(t->min, a),
                          fmt100(t->sum / t->n, b), fmt100(t->max, c), t->unit);
-            pdf_text(p, 245, y, PF_HELV, 9, s, 0, 0, 0);
-            y += 13;
+            pdf_fit(PF_HELV, 11, s, PDF_W - 40 - 262, s, sizeof s);
+            pdf_text(p, 262, y, PF_HELV, 11, s, 0, 0, 0);
+            y += 16;
         }
-        y += 8;
+        y += 10;
     }
     if (niter) {
         short h = 120, x0 = 50, w = PDF_W - 100, bw;
         long top = iter_max > 0 ? iter_max : 1;
-        pdf_text(p, 40, y, PF_HELVB, 11, "Each run", 40, 70, 120);
+        if (y > PDF_H - 60 - h) { pdf_page(p); y = 50; }
+        pdf_text(p, 40, y, PF_HELVB, 13, "Each run", 40, 70, 120);
         sprintf(s, "(the longest: %ld ms)", MS(top));
-        pdf_text(p, 100, y, PF_HELV, 8, s, 80, 80, 80);
-        y += 8;
+        pdf_text(p, 115, y, PF_HELV, 10, s, 80, 80, 80);
+        y += 10;
         bw = (short)(w / niter);
         if (bw < 1) bw = 1;
         pdf_line(p, x0, y + h, x0 + w, y + h, 1, 120, 120, 120);
         for (i = 0; i < niter; i++) {
             short bh = (short)(iter_t[i] * (h - 4) / top);
             pdf_rect(p, x0 + i * bw, y + h - bh, bw > 2 ? bw - 1 : bw, bh, 70, 130, 200);
-            if (bw >= 14) {                     /* room for the run's number */
+            if (bw >= 16) {                     /* room for the run's number */
                 sprintf(s, "%d", i + 1);
-                pdf_text_c(p, x0 + i * bw + bw / 2, y + h + 10, PF_HELV, 7, s, 80, 80, 80);
+                pdf_text_c(p, x0 + i * bw + bw / 2, y + h + 12, PF_HELV, 9, s, 80, 80, 80);
             }
         }
-        y += h + 24;
+        y += h + 30;
     }
     if (nnotes) {
-        if (y > PDF_H - 40 - nnotes * 12) { pdf_page(p); y = 50; }
-        pdf_text(p, 40, y, PF_HELVB, 11, "Notes", 40, 70, 120);
-        y += 14;
+        if (y > PDF_H - 50 - nnotes * 15) { pdf_page(p); y = 50; }
+        pdf_text(p, 40, y, PF_HELVB, 13, "Notes", 40, 70, 120);
+        y += 18;
         for (i = 0; i < nnotes; i++) {
-            pdf_fit(PF_HELV, 9, notes[i], PDF_W - 100, s, sizeof s);
-            pdf_text(p, 50, y, PF_HELV, 9, s, 0, 0, 0);
-            y += 12;
+            pdf_fit(PF_HELV, 11, notes[i], PDF_W - 90, s, sizeof s);
+            pdf_text(p, 50, y, PF_HELV, 11, s, 0, 0, 0);
+            y += 15;
         }
-        y += 8;
+        y += 10;
     }
     if (y > PDF_H - 60 - 12 * (nsys < 12 ? nsys : 12)) { pdf_page(p); y = 50; }
-    pdf_text(p, 40, y, PF_HELVB, 11, "System", 40, 70, 120);
-    y += 13;
+    pdf_text(p, 40, y, PF_HELVB, 13, "System", 40, 70, 120);
+    y += 16;
     for (i = 0; i < nsys && i < 12; i++) {
-        pdf_text(p, 50, y, PF_COUR, 8, sysline[i], 60, 60, 60);
-        y += 10;
+        pdf_text(p, 50, y, PF_COUR, 9, sysline[i], 60, 60, 60);
+        y += 12;
     }
     if (nmarks) {
         /* every step of every run, on pages of their own */
@@ -438,38 +445,39 @@ static short report_pdf(const char *path)
             if (y > PDF_H - 50) {
                 pdf_page(p);
                 y = 50;
-                pdf_text(p, 40, y, PF_HELVB, 11, "Every step", 40, 70, 120);
-                pdf_text(p, 115, y, PF_HELV, 8, "each step's time, the run's time so far and the time since the test began",
+                pdf_text(p, 40, y, PF_HELVB, 13, "Every step", 40, 70, 120);
+                y += 15;
+                pdf_text(p, 40, y, PF_HELV, 10, "each step's time, the run's time so far and the time since the test began",
                          80, 80, 80);
-                y += 16;
-                pdf_text(p, 50, y, PF_HELVB, 8, "Run", 0, 0, 0);
-                pdf_text(p, 80, y, PF_HELVB, 8, "Step", 0, 0, 0);
-                pdf_text_r(p, 420, y, PF_HELVB, 8, "step ms", 0, 0, 0);
-                pdf_text_r(p, 480, y, PF_HELVB, 8, "run total", 0, 0, 0);
-                pdf_text_r(p, 550, y, PF_HELVB, 8, "since start", 0, 0, 0);
-                y += 4;
-                pdf_line(p, 50, y, 550, y, 1, 150, 150, 150);
-                y += 10;
+                y += 18;
+                pdf_text(p, 50, y, PF_HELVB, 10, "Run", 0, 0, 0);
+                pdf_text(p, 80, y, PF_HELVB, 10, "Step", 0, 0, 0);
+                pdf_text_r(p, 405, y, PF_HELVB, 10, "step ms", 0, 0, 0);
+                pdf_text_r(p, 480, y, PF_HELVB, 10, "run total", 0, 0, 0);
+                pdf_text_r(p, PDF_W - 40, y, PF_HELVB, 10, "since start", 0, 0, 0);
+                y += 5;
+                pdf_line(p, 50, y, PDF_W - 40, y, 1, 150, 150, 150);
+                y += 13;
             }
             if (m->step < 0) {
-                pdf_rect(p, 50, y - 8, 500, 11, 230, 236, 246);
+                pdf_rect(p, 50, y - 10, PDF_W - 90, 14, 230, 236, 246);
                 sprintf(s, "%d", m->run);
-                pdf_text(p, 50, y, PF_HELVB, 8, s, 0, 0, 0);
-                pdf_text(p, 80, y, PF_HELVB, 8, "end of the run", 0, 0, 0);
+                pdf_text(p, 50, y, PF_HELVB, 10, s, 0, 0, 0);
+                pdf_text(p, 80, y, PF_HELVB, 10, "end of the run", 0, 0, 0);
             } else {
                 sprintf(s, "%d", m->run);
-                pdf_text(p, 50, y, PF_HELV, 8, s, 80, 80, 80);
-                pdf_fit(PF_HELV, 8, lab(steps[m->step].name), 230, s, sizeof s);
-                pdf_text(p, 80, y, PF_HELV, 8, s, 0, 0, 0);
-                pdf_rect(p, 315, y - 7, (short)(1 + m->d * 60 / top), 7, 70, 130, 200);
+                pdf_text(p, 50, y, PF_HELV, 10, s, 80, 80, 80);
+                pdf_fit(PF_HELV, 10, lab(steps[m->step].name), 215, s, sizeof s);
+                pdf_text(p, 80, y, PF_HELV, 10, s, 0, 0, 0);
+                pdf_rect(p, 300, y - 8, (short)(1 + m->d * 50 / top), 8, 70, 130, 200);
             }
             sprintf(s, "%ld", MS(m->d));
-            pdf_text_r(p, 420, y, m->step < 0 ? PF_HELVB : PF_HELV, 8, s, 0, 0, 0);
+            pdf_text_r(p, 405, y, m->step < 0 ? PF_HELVB : PF_HELV, 10, s, 0, 0, 0);
             sprintf(s, "%ld", MS(m->inrun));
-            pdf_text_r(p, 480, y, m->step < 0 ? PF_HELVB : PF_HELV, 8, s, 0, 0, 0);
+            pdf_text_r(p, 480, y, m->step < 0 ? PF_HELVB : PF_HELV, 10, s, 0, 0, 0);
             sprintf(s, "%ld", MS(m->total));
-            pdf_text_r(p, 550, y, m->step < 0 ? PF_HELVB : PF_HELV, 8, s, 0, 0, 0);
-            y += m->step < 0 ? 15 : 11;
+            pdf_text_r(p, PDF_W - 40, y, m->step < 0 ? PF_HELVB : PF_HELV, 10, s, 0, 0, 0);
+            y += m->step < 0 ? 19 : 14;
         }
     }
     return pdf_close(p);

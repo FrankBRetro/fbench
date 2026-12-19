@@ -1,4 +1,4 @@
-FBENCH 1.1 - GEM VDI / AES / GDOS benchmark
+FBENCH 1.4 - GEM VDI / AES / GDOS benchmark
 =============================================
 
 Runs on ST / STE / Mega STE / TT / Falcon, single TOS or MultiTOS/MiNT,
@@ -13,7 +13,7 @@ BUILD
   the menu is built at run time)
   make -C pcgem   PC GEM build -> pcgem/FBENCH.APP (see PC GEM below)
 
-  Version: 1.1.<BUILD>, from the VERSION and BUILD files. Every git commit
+  Version: 1.4.<BUILD>, from the VERSION and BUILD files. Every git commit
   gets the next number: the pre-commit hook in tools/hooks bumps BUILD,
   rebuilds release/FBENCH.PRG and adds both to the commit, so a commit's
   binary always shows that commit's version. Enable it once per checkout:
