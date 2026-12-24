@@ -92,7 +92,7 @@ typedef struct {
 typedef struct {
     short used;
     char  name[48];             /* NAME= line, or file name             */
-    char  file[16];
+    char  file[64];             /* file name (may be long), shortened */
     long  val[MAX_TESTS];       /* x10, -1 = not in profile             */
     short runs;                 /* RUNS= : long-run profile, else 0/1    */
     long  vmin[MAX_TESTS], vmax[MAX_TESTS];   /* long run range, -1 = none */

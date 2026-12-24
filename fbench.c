@@ -34,7 +34,7 @@ OBJECT *menu_tree;
 static short blitter_orig;
 static char  res_info[120];
 static char  test_info[100];
-static char  last_path[160];
+static char  last_path[256];
 char machine_desc[34];             /* Options > Machine description   */
 static char  res_title[64];
 static void  results_title(void);
@@ -1216,10 +1216,21 @@ static void init_path(void)
     if (last_path[strlen(last_path) - 1] != '\\') strcat(last_path, "\\");
 }
 
-/* returns 1 and full path in out on OK */
+/* Long file names: with SpriNT's AES the file selector can return names
+   of up to 255 characters, so both buffers are 256 bytes.  A full path with
+   its name is at most FB_PATHMAX (126) characters, checked when joining. */
+#define FB_PATHMAX 126
+
+static short path_too_long(void)
+{
+    form_alert(1, "[1][Fbench:|That path and file name are|too long (126 characters at|most).][ OK ]");
+    return 0;
+}
+
+/* returns 1 and full path in out (at least FB_PATHMAX + 1 bytes) on OK */
 static short file_select(const char *title, const char *pattern, const char *defname, char *out)
 {
-    char path[200], file[20];
+    char path[256], file[256];
     short ok = 0, rc;
     char *p;
 
@@ -1234,6 +1245,7 @@ static short file_select(const char *title, const char *pattern, const char *def
     if (!rc || !ok || !file[0]) return 0;
     p = strrchr(path, '\\');
     if (p) p[1] = 0;
+    if (strlen(path) + strlen(file) > FB_PATHMAX) return path_too_long();
     strcpy(last_path, path);
     strcpy(out, path);
     strcat(out, file);
@@ -1314,7 +1326,7 @@ static void blitter_report(void)
    trailing backslash. */
 static short dir_select(const char *title, char *dir)
 {
-    char path[200], file[20], *p;
+    char path[256], file[256], *p;
     short ok = 0, rc;
 
     strcpy(path, last_path);
@@ -1329,6 +1341,7 @@ static short dir_select(const char *title, char *dir)
     p = strrchr(path, '\\');
     if (!p) return 0;
     p[1] = 0;                        /* drop the *.FBP mask */
+    if (strlen(path) + 12 > FB_PATHMAX) return path_too_long();   /* + COMPARE.PDF */
     strcpy(last_path, path);
     strcpy(dir, path);
     return 1;
@@ -1815,8 +1828,16 @@ int main(void)
     blit_detect();
     pens_update();                      /* read the palette; never write it */
 
-    if (_AESversion >= 0x0400 || multitask)
+    /* AP_TERM (we save nothing and quit) and, on AES 4+, long file names
+       from the file selector (bit 8, SpriNT's AES).  Never on single TOS
+       below AES 4: TOS 1.04/2.06 would try to start a program on exit.
+       MagiC (AES 3.99) understands the call; it may ignore bit 8. */
+    if (_AESversion >= 0x0400 || magic_present)
+#ifdef PCGEM
         shel_write(SWM_NEWMSG, NM_APTERM, 0, NULL, NULL);
+#else
+        shel_write(SWM_NEWMSG, NM_APTERM | 0x0100, 0, NULL, NULL);
+#endif
 
     menu_tree = build_menu();
     menu_bar(menu_tree, 1);

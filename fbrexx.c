@@ -624,13 +624,17 @@ static long fb_command(void *user, char *line, RxsResult *out)
         return 0;
     }
     if (!strcmp(cmd, "FLOWREPORT")) {           /* file: .PDF, or text */
-        size_t n;
         short ok;
         arg = word(&p);
         if (!arg) return RXS_RC_ERROR;
-        n = strlen(arg);
         graf_mouse(BUSY_BEE, NULL);
-        ok = n > 4 && (!strcmp(arg + n - 4, ".PDF") || !strcmp(arg + n - 4, ".pdf")) ? report_pdf(arg) : report_txt(arg);
+        {   /* extension = after the last dot of the name (not the path), any case */
+            const char *nm = strrchr(arg, '\\'), *dot;
+            if (!nm) nm = strrchr(arg, '/');
+            dot = strrchr(nm ? nm + 1 : arg, '.');
+            ok = dot && (dot[1] | 32) == 'p' && (dot[2] | 32) == 'd' && (dot[3] | 32) == 'f' && !dot[4]
+                 ? report_pdf(arg) : report_txt(arg);
+        }
         graf_mouse(ARROW, NULL);
         if (!ok) return RXS_RC_ERROR;
         rxs_set_result(out, arg, -1);

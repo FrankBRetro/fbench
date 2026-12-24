@@ -805,7 +805,7 @@ short machine_report(const char *path)
 /* ================================================================== */
 
 typedef struct {
-    char  name[48], file[16], date[20], blit[8], system[64];
+    char  name[48], file[64], date[20], blit[8], system[64];
     short blitfixed;
     short sw, sh, planes, colours, tw, th, dw, dh, est, dur;
     long  val[MAX_TESTS];
@@ -993,38 +993,77 @@ static short load_prof(const char *path, const char *fname, PROF *p)
     return 1;
 }
 
+/* case-blind compare (names may come back in any case) */
+static short ci_cmp(const char *a, const char *b)
+{
+    while (*a && *b) {
+        int x = *a++, y = *b++;
+        if (x >= 'a' && x <= 'z') x -= 32;
+        if (y >= 'a' && y <= 'z') y -= 32;
+        if (x != y) return (short)(x - y);
+    }
+    return (short)((unsigned char)*a - (unsigned char)*b);
+}
+
+/* Every profile in the folder: names ending in ".fbp" in any case, long
+   names included.  Dopendir()/Dreaddir() give long names under MiNT and
+   SpriNT; plain TOS has no Dopendir (EINVFN), so Fsfirst()/Fsnext() there. */
+static short collect_one(const char *dir, const char *name, PROF *pr, short *n, short max, short *total)
+{
+    char path[256];
+    const char *dot = strrchr(name, '.');
+    if (!dot || ci_cmp(dot, ".FBP")) return 0;
+    if (!ci_cmp(name, ref_file)) return 0;          /* the built-in one is already A */
+    if (strlen(dir) + strlen(name) > 126) return 0;
+    {
+        char m[48];
+        sprintf(m, "Loading %.36s", name);
+        prog_set((short)(2 + (*n < 28 ? *n : 28)), m);
+    }
+    strcpy(path, dir);
+    strcat(path, name);
+    if (*n < max) {
+        if (load_prof(path, name, &pr[*n])) { (*n)++; (*total)++; }
+    } else
+        (*total)++;                                 /* counted, not loaded */
+    return 1;
+}
+
 static short collect_profiles(const char *dir, PROF *pr, short max, short *total)
 {
-    char pat[200], path[220];
-    _DTA dta, *old = Fgetdta();
     short n = 0, i, j;
-    long rc;
+    long dh = -32;
 
-    Fsetdta(&dta);
-    strcpy(pat, dir);
-    strcat(pat, "*.FBP");
     *total = 0;
-    rc = Fsfirst(pat, 0);
-    while (rc == 0) {
-        strcpy(path, dir);
-        strcat(path, dta.dta_name);
-        {
-            char m[40];
-            sprintf(m, "Loading %s", dta.dta_name);
-            prog_set((short)(2 + (n < 28 ? n : 28)), m);
-        }
-        if (!strcmp(dta.dta_name, ref_file))
-            ;                            /* the built-in one is already A */
-        else if (n < max) {
-            if (load_prof(path, dta.dta_name, &pr[n])) { n++; (*total)++; }
-        } else
-            (*total)++;                  /* counted, not loaded */
-        rc = Fsnext();
+#ifndef PCGEM
+    {
+        char d[256];
+        strcpy(d, dir);
+        if (strlen(d) > 3 && d[strlen(d) - 1] == '\\') d[strlen(d) - 1] = 0;
+        dh = Dopendir(d, 0);
     }
-    Fsetdta(old);
+    if (!(dh < 0 && dh > -1000)) {                  /* a handle, not an error code */
+        char ent[4 + 256];                          /* inode, then the name */
+        while (Dreaddir(sizeof(ent), dh, ent) == 0)
+            collect_one(dir, ent + 4, pr, &n, max, total);
+        Dclosedir(dh);
+    } else
+#endif
+    {
+        char pat[256];
+        _DTA dta, *old = Fgetdta();
+        long rc;
+        Fsetdta(&dta);
+        strcpy(pat, dir);
+        strcat(pat, "*.*");
+        for (rc = Fsfirst(pat, 0); rc == 0; rc = Fsnext())
+            collect_one(dir, dta.dta_name, pr, &n, max, total);
+        Fsetdta(old);
+    }
+    (void)dh;
     /* sort by file name so the reference (A) is predictable */
     for (i = 1; i < n; i++)
-        for (j = i; j > 0 && strcmp(pr[j].file, pr[j - 1].file) < 0; j--) {
+        for (j = i; j > 0 && ci_cmp(pr[j].file, pr[j - 1].file) < 0; j--) {
             PROF t = pr[j]; pr[j] = pr[j - 1]; pr[j - 1] = t;
         }
     return n;

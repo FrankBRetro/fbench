@@ -327,6 +327,14 @@ STREX SCRIPTING  (port FBENCH.1; MiNT, MagiC or Geneva; not on PC GEM)
   report, FBTIME.REX times a loop of REXX arithmetic. The STREX SDK's
   WORKFLOW.REX times EdWord, FPaint, FView and TaskMan working together.
 
+LONG FILE NAMES
+  Under SpriNT's AES (and other AES 4 that support it) Fbench asks the
+  file selector for long names: profiles and reports can have names like
+  "STE medium res.fbp". A full path with its name may be up to 126
+  characters. Compare folder finds *.FBP in any case, long names
+  included (Dreaddir under MiNT/SpriNT/MagiC, Fsfirst on plain TOS).
+  Fbench only makes 8.3 names itself (COMPARE.PDF, FBENCH.INF).
+
 NOTES
   * Each test does its operation once, untimed, before timing starts, so
     one-off costs don't land in the 1 s measurement - e.g. XGDOS builds

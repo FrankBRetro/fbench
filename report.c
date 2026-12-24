@@ -177,7 +177,7 @@ short baseline_load(const char *path)
 
     /* same file already loaded? reuse its slot, else first free, else active */
     for (slot = 0; slot < MAX_BASE; slot++)
-        if (base[slot].used && !strcmp(base[slot].file, fname)) break;
+        if (base[slot].used && !strncmp(base[slot].file, fname, sizeof(base[slot].file) - 1)) break;
     if (slot == MAX_BASE)
         for (slot = 0; slot < MAX_BASE && base[slot].used; slot++)
             ;
