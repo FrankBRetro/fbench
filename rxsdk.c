@@ -14,6 +14,10 @@
 #if defined(__MINT__) || defined(__atarist__)
 #define RXS_ATARI 1
 #include <mint/osbind.h>
+#if defined(__i386__) || defined(__x86_64__)    /* TOS/x86 */
+#include <mint/mintbind.h>
+#include <mint/ssystem.h>
+#endif
 #include <gem.h>
 #else
 #include <stdio.h>
@@ -80,7 +84,11 @@ static long jar_id, jar_hit;
 
 static long jar_look(void)
 {
+#if defined(__i386__) || defined(__x86_64__)    /* TOS/x86 */
+    long *jar = (long *)Ssystem(S_GETLVAL, 0x5a0L, 0L);
+#else
     long *jar = *(long **)0x5a0L;
+#endif
     jar_hit = 0;
     if (jar) for (; jar[0]; jar += 2) if (jar[0] == jar_id) { jar_hit = 1; break; }
     return 0;

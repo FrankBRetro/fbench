@@ -35,6 +35,14 @@ static inline long fb_xbios64(short mode)
 # endif
 #endif
 
+/* TOS/x86: Atari's TOS on a PC, little-endian.  Low memory isn't readable
+   there; the system variables come from Ssystem() (as under FreeMiNT) */
+#if !defined(PCGEM) && (defined(__i386__) || defined(__x86_64__))
+# define FB_TOSX86 1
+# include <mint/ssystem.h>
+# define SYSVAR(adr) Ssystem(S_GETLVAL, adr, 0L)
+#endif
+
 #define FB_NAME     "Fbench"
 /* version: VERSION file (bumped per release) + BUILD counter (bumped by
    make at every link) -> "1.1.7"; see version.c and the Makefile */

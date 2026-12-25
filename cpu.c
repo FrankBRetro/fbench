@@ -120,9 +120,63 @@ static long x86_family(void)
 }
 #endif
 
+#ifdef FB_TOSX86
+static void cpuid(unsigned int n, unsigned int *r)
+{
+    __asm__ volatile ("cpuid" : "=a"(r[0]), "=b"(r[1]), "=c"(r[2]), "=d"(r[3]) : "a"(n), "c"(0));
+}
+
+/* can this bit of the flags be changed? (AC: not on a 386; ID: only with CPUID) */
+static short flag_moves(unsigned int bit)
+{
+#ifdef __x86_64__
+    (void)bit;
+    return 1;                   /* long mode has both */
+#else
+    unsigned int f0, f1;
+    __asm__ volatile ("pushfl; popl %0; movl %0, %1; xorl %2, %1;"
+                      "pushl %1; popfl; pushfl; popl %1; pushl %0; popfl"
+                      : "=&r"(f0), "=&r"(f1) : "ri"(bit) : "cc");
+    return ((f0 ^ f1) & bit) != 0;
+#endif
+}
+
+/* 3 (386), 4 (486), 5 (Pentium), 6 (Pentium Pro and later) */
+static long x86_family(void)
+{
+    unsigned int r[4], f;
+    if (!flag_moves(0x40000)) return 3;
+    if (!flag_moves(0x200000)) return 4;
+    cpuid(1, r);
+    f = (r[0] >> 8) & 15;
+    return f > 6 ? 6 : (long)f;
+}
+#endif
+
 const char *cpu_name(void)
 {
-#ifdef PCGEM
+#ifdef FB_TOSX86
+    static const char *const n[] = { "386", "486", "Pentium", "Pentium Pro+" };
+    static char t[52];
+    unsigned int r[4], i;
+    char *s = t;
+    if (t[0]) return t;
+    strcpy(t, n[cpu_type >= 3 && cpu_type <= 6 ? cpu_type - 3 : 0]);
+    if (cpu_type >= 5) {                    /* the processor's own name, if it has one */
+        cpuid(0x80000000U, r);
+        if (r[0] >= 0x80000004U && r[0] < 0x80010000U) {
+            for (i = 0; i < 3; i++) {
+                cpuid(0x80000002U + i, r);
+                memcpy(t + 16 * i, r, 16);
+            }
+            t[48] = 0;
+            while (*s == ' ') s++;
+            memmove(t, s, strlen(s) + 1);
+            for (i = strlen(t); i > 0 && t[i - 1] == ' '; i--) t[i - 1] = 0;
+        }
+    }
+    return t;
+#elif defined(PCGEM)
     static const char *const n[] = { "386", "486", "Pentium", "Pentium Pro+" };
     return n[cpu_type >= 3 && cpu_type <= 6 ? cpu_type - 3 : 0];
 #else
@@ -135,7 +189,7 @@ const char *cpu_name(void)
 /* 0, 10, 20, 30, 40 or 60; on the PC 3..6 */
 long cpu_probe(void)
 {
-#ifdef PCGEM
+#if defined(PCGEM) || defined(FB_TOSX86)
     return x86_family();
 #elif defined(__mc68000__)
     cpu_found = 0;

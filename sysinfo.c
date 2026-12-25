@@ -22,19 +22,36 @@ static long read_sys(void)
     njar = 0; nvdi_ver = 0;     /* no ROM header or cookie jar on the PC */
     return 0;
 #else
+#ifdef FB_TOSX86
+    unsigned char *sb = (unsigned char *)SYSVAR(0x4f2L);
+#else
     unsigned char *sb = *(unsigned char **)0x4f2L;
+#endif
     long *jar;
 
     sb = *(unsigned char **)(sb + 8);           /* os_beg: the ROM header */
+#ifdef FB_TOSX86
+    sv_tosver  = *(unsigned short *)sb;         /* the low half of a little-endian long */
+#else
     sv_tosver  = *(unsigned short *)(sb + 2);
+#endif
     sv_tosdate = *(unsigned long *)(sb + 24);
+#ifdef FB_TOSX86
+    sv_conf    = *(unsigned short *)(sb + 30);
+    sv_phystop = SYSVAR(0x42eL);
+#else
     sv_conf    = *(unsigned short *)(sb + 28);
     sv_phystop = *(unsigned long *)0x42eL;
     sv_ramtop  = *(unsigned long *)0x5a4L;
     sv_ramvalid= *(unsigned long *)0x5a8L;
+#endif
 
     njar = 0; nvdi_ver = 0;
+#ifdef FB_TOSX86
+    jar = (long *)SYSVAR(0x5a0L);
+#else
     jar = *(long **)0x5a0L;
+#endif
     if (jar) {
         while (jar[0] && njar < 64) {
             jar_id[njar] = jar[0];
@@ -92,6 +109,9 @@ static const char *machine_name(void)
 {
     long v;
     if (!cookie(CK('_','M','C','H'), &v)) return "ST (no _MCH cookie)";
+#ifdef FB_TOSX86
+    return "PC (TOS/x86)";
+#endif
     switch ((short)(v >> 16)) {
     case 0: return "ST / Mega ST";
     case 1:
@@ -156,10 +176,17 @@ void sysinfo_short(char *buf, short len)
             scr_w, scr_h, ncolors);
 #else
     Supexec(read_sys);          /* low memory: supervisor only */
+#ifdef FB_TOSX86
+    sprintf(t, "%s %s TOS %x.%02x %dx%d %dc blit %s",
+            machine_name(), cpu_name(), sv_tosver >> 8, sv_tosver & 0xff,
+            scr_w, scr_h, ncolors,
+            blitter_desc());
+#else
     sprintf(t, "%s 680%02ld TOS %x.%02x %dx%d %dc blit %s",
             machine_name(), cpu_type, sv_tosver >> 8, sv_tosver & 0xff,
             scr_w, scr_h, ncolors,
             blitter_desc());
+#endif
 #endif
     strncpy(buf, t, len - 1);
     buf[len - 1] = 0;
@@ -183,6 +210,9 @@ void sysinfo_collect(void)
     add("#Machine");
     add("Description     : %s", machine_desc[0] ? machine_desc : "(not set - Options menu)");
     add("Machine type    : %s", machine_name());
+#ifdef FB_TOSX86
+    add("CPU             : %s", cpu_name());
+#else
     {
         long ck = -1;
         if (cookie(CK('_','C','P','U'), &v)) ck = v;
@@ -191,6 +221,7 @@ void sysinfo_collect(void)
         else
             add("CPU             : 680%02ld (probed; _CPU cookie says 680%02ld)", cpu_type, ck);
     }
+#endif
     if (cookie(CK('_','F','P','U'), &v)) {
         if ((v >> 16) == 0) add("FPU             : none");
         else                add("FPU             : present ($%08lx)", v);

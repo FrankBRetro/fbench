@@ -54,7 +54,11 @@ long hz200(void)
 }
 #else
 static long hz_tmp;
+#ifdef FB_TOSX86
+static long rd_hz(void) { hz_tmp = SYSVAR(0x4baL); return 0; }
+#else
 static long rd_hz(void) { hz_tmp = *(volatile long *)0x4baL; return 0; }
+#endif
 
 long hz200(void)
 {
