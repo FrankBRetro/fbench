@@ -1306,7 +1306,8 @@ static void blitter_report(void)
         prog_open(" Fbench: blitter report ");
         ok = blit_report(path, off, on);
         prog_close();
-        if (!ok) form_alert(1, "[3][Fbench:|Could not write the PDF.][ OK ]");
+        if (ok) desk_refresh(path);
+        else form_alert(1, "[3][Fbench:|Could not write the PDF.][ OK ]");
         /* show blitter-on results against blitter-off in the window */
         for (slot = 0; slot < MAX_BASE && base[slot].used; slot++) ;
         if (slot == MAX_BASE) slot = MAX_BASE - 1;
@@ -1359,6 +1360,7 @@ static void compare_profiles(void)
     prog_open(" Fbench: compare folder ");
     ok = profiles_report(dir, out, &n, &total);
     prog_close();
+    if (ok) desk_refresh(out);
 
     l = (short)strlen(dir);              /* folder name for the alert */
     if (l > 26) { strcpy(shown, ".."); strcat(shown, dir + l - 24); }
@@ -1383,6 +1385,31 @@ void fb_run(short all)
     results_changed();
 }
 
+/* After writing a file: ask the desktop to redraw its windows on that
+   drive (SH_WDRAW, 72; word 3 = drive, 0 = A:), so an open folder shows the
+   new file.  Only where the AES knows the message - AES 4 (MultiTOS,
+   SpriNT's AES) and MagiC; never on single TOS below AES 4.  The desktop
+   is application 0, or MAGXDESK under MagiC. */
+void desk_refresh(const char *path)
+{
+#ifndef PCGEM
+    short msg[8], id = 0, d;
+
+    if (!(_AESversion >= 0x0400 || magic_present)) return;
+    if (magic_present && (d = appl_find("MAGXDESK")) >= 0) id = d;
+    if (id == app_id) return;
+    d = path[0] | 32;
+    msg[0] = 72;                         /* SH_WDRAW */
+    msg[1] = app_id;
+    msg[2] = 0;
+    msg[3] = (path[0] && path[1] == ':' && d >= 'a' && d <= 'z') ? d - 'a' : Dgetdrv();
+    msg[4] = msg[5] = msg[6] = msg[7] = 0;
+    appl_write(id, 16, msg);
+#else
+    (void)path;
+#endif
+}
+
 /* the text report, to a file named by a script */
 short fb_export(const char *path)
 {
@@ -1390,6 +1417,7 @@ short fb_export(const char *path)
     prog_open(" Fbench: export report ");
     ok = report_export(path);
     prog_close();
+    if (ok) desk_refresh(path);
     return ok;
 }
 
@@ -1410,6 +1438,8 @@ static void do_cmd(short cmd)
         if (file_select("Save profile (baseline)", "*.FBP", "MACHINE.FBP", path)) {
             if (!profile_save(path))
                 form_alert(1, "[3][Fbench:|Could not write the profile.][ OK ]");
+            else
+                desk_refresh(path);
         }
         break;
     case C_PDFREP:
@@ -1421,7 +1451,8 @@ static void do_cmd(short cmd)
             prog_open(" Fbench: results report ");
             ok = machine_report(path);
             prog_close();
-            if (!ok) form_alert(1, "[3][Fbench:|Could not write the PDF.][ OK ]");
+            if (ok) desk_refresh(path);
+            else form_alert(1, "[3][Fbench:|Could not write the PDF.][ OK ]");
         }
         break;
     case C_BLITREP:
@@ -1436,7 +1467,8 @@ static void do_cmd(short cmd)
             prog_open(" Fbench: export report ");
             ok = report_export(path);
             prog_close();
-            if (!ok) form_alert(1, "[3][Fbench:|Could not write the report.][ OK ]");
+            if (ok) desk_refresh(path);
+            else form_alert(1, "[3][Fbench:|Could not write the report.][ OK ]");
         }
         break;
     case C_QUIT:

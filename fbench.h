@@ -255,6 +255,7 @@ extern short ping_seen;
 #define FB_PING 0x7A46          /* private message used by AES test     */
 
 short open_vwk(short *out);
+void  desk_refresh(const char *path);   /* SH_WDRAW to the desktop after writing a file */
 extern short trace_steps;
 void  fb_step(const char *s);  /* trace a step into FBLAST.LOG */
 void  fb_update(short beg);     /* nest-safe wind_update BEG/END */

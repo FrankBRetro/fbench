@@ -334,6 +334,9 @@ LONG FILE NAMES
   characters. Compare folder finds *.FBP in any case, long names
   included (Dreaddir under MiNT/SpriNT/MagiC, Fsfirst on plain TOS).
   Fbench only makes 8.3 names itself (COMPARE.PDF, FBENCH.INF).
+  After writing a profile, report or PDF, Fbench asks the desktop to
+  redraw its windows on that drive (SH_WDRAW), so an open folder shows
+  the new file - under AES 4 (MultiTOS, SpriNT) and MagiC only.
 
 NOTES
   * Each test does its operation once, untimed, before timing starts, so

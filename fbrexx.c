@@ -637,6 +637,7 @@ static long fb_command(void *user, char *line, RxsResult *out)
         }
         graf_mouse(ARROW, NULL);
         if (!ok) return RXS_RC_ERROR;
+        desk_refresh(arg);
         rxs_set_result(out, arg, -1);
         return 0;
     }
