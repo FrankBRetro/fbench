@@ -1,0 +1,57 @@
+; FBench for SpriNTtoMac is a SpIDE project
+project "FBench"
+version "1.4"
+about "FBench for SpriNTtoMac"
+type c
+cpu 68030
+forms 1
+kind form
+multitask 1
+init app_start
+with hints keyboard themes looks glass
+file "MAIN.FRM"
+file "SETUP.FRM"
+file "PROGRESS.FRM"
+file "ABOUT.FRM"
+file "MAIN.C"
+file "ENGINE.C"
+file "TESTS.C"
+file "REPORT.C"
+file "PDF.C"
+file "PDFREP.C"
+file "SYSINFO.C"
+file "CPU.C"
+file "REFBASE.C"
+file "FBREXX.C"
+menu "File"
+ item "Load a baseline...\t^O" click=m_load
+ item "Save profile...\t^S" click=m_save
+ line
+ item "Report as text...\t^E" click=m_text
+ item "Report as PDF...\t^P" click=m_pdf
+ item "Blitter report..." click=m_blitter
+ item "Compare a folder..." click=m_compare
+ line
+ item "Quit\t^Q" click=m_quit
+menu "Tests"
+ item "Run the chosen\t^R" click=m_run
+ item "Run all\t^A" click=m_all
+ item "Stop" click=m_stop
+ line
+ item "Choose all" click=m_every
+ item "Choose none" click=m_none
+ item "Only this group\t^G" click=m_only
+menu "Baseline"
+ item "A" click=m_base1
+ item "B" click=m_base2
+ item "C" click=m_base3
+ item "D" click=m_base4
+ line
+ item "Clear" click=m_clear
+menu "Window"
+ item "Results\tF1" click=m_results
+ item "Machine\t^I" click=m_machine
+ item "Settings...\tF2" click=m_setup
+ line
+ item "Theme..." click=theme_choose
+ item "Show hints" click=hints_menu
