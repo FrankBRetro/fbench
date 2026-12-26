@@ -15,12 +15,16 @@ NAME    = FBENCH
 SRC     = $(wildcard *.C *.H *.FRM *.IMG ../*.c ../*.h) $(NAME).PRJ
 STACK   = 65536
 
-all: $(NAME).PRG
+# another processor, and another place:  make SPIDE_CPU=68000 SPIDE=/some/where/NAME.PRG
+SPIDE_CPU = 68030
+SPIDE     = $(NAME).PRG
 
-$(NAME).PRG: $(SRC) $(wildcard $(LIB)/*.c $(LIB)/*.h)
+all: $(SPIDE)
+
+$(SPIDE): $(SRC) $(wildcard $(LIB)/*.c $(LIB)/*.h)
 	@$(MAKE) -s -C $(SPASM) tools library
 	$(BIN)/spform "-L$(LIB)" $(NAME).PRJ
-	$(BIN)/spcc -quiet -m68030 @BUILD.RSP
+	$(BIN)/spcc -quiet @BUILD.RSP -m$(SPIDE_CPU)
 	$(BIN)/spasm -quiet -nosym -DSTACK=$(STACK) -Ftos -tos-flags=7 -o $@ BUILD.S
 	@rm -f BUILD.S BUILD.RSP FORMS.S
 	@ls -l $@
