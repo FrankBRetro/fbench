@@ -13,135 +13,77 @@
 
 const char fb_version[] = APP_VERSION;
 
-static int shown[MAX_TESTS], many, group;       /* the tests of the list, in its order at first; the row's tag is the test's number */
-static char now[100];                           /* what is being measured */
+/* ---- the results: the FBench above draws them ---- */
 
-/* ---- the lists ---- */
-
-static void number(char *b, long v)             /* v is ten times as much */
+void ui_view(GRECT *r)
 {
-    fmt_score(b, v);
+    ctl_rect(&main_view, r);
+    r->x++;
+    r->y++;
+    r->w -= 2;
+    r->h -= 2;
 }
 
-static long per_cent(int i)                     /* of the baseline; -1: nothing to compare with */
+void ui_line(const char *s)
 {
-    long b = base[active_base].used ? base[active_base].val[i] : -1;
-    return res[i].state == RS_OK && b > 0 ? res[i].score * 100L / b : -1;
+    ctl_set_text(&main_line, s + (*s == ' '));
 }
 
-static void row_text(int i, char *b)            /* one row of the list; b: 160 letters */
+void ui_title(const char *s)
 {
-    char name[40], score[24], pct[16], swing[40];
-    const RESULT *r = &res[i];
-    long p = per_cent(i);
-    sprintf(name, "%s%.30s", r->sel ? "\010 " : "  ", test_name(i));
-    *score = *pct = *swing = 0;
-    if (i == cur_run)
-    {
-        strcpy(score, "...");
-    }
-    else if (r->state == RS_OK)
-    {
-        number(score, r->score);
-    }
-    else if (r->state != RS_NONE)
-    {
-        strcpy(score, r->state == RS_NA ? "n/a" : "failed");
-    }
-    if (p >= 0)
-    {
-        sprintf(pct, p >= 10000 ? "%ldx" : "%ld", p >= 10000 ? p / 100 : p);
-    }
-    if (r->runs > 1)
-    {
-        swing_str(swing, r);
-    }
-    sprintf(b, "%s\t%s\t%s\t%s\t%.27s", name, score, pct, swing, r->note);
+    char b[70];
+    sprintf(b, "%.66s", s + (*s == ' '));
+    form_title(&frm_main, b);
 }
 
-static int row_color(int i)
+void on_view_draw(FORM *f, CONTROL *c)
 {
-    long p = per_cent(i);
-    return i == cur_run ? BLUE : res[i].state == RS_FAIL ? RED : p >= 100 ? DARK_GREEN : BLACK;
+    GRECT r;
+    int x, y, w, h;
+    (void)f;
+    ctl_rect(c, &r);
+    draw_area(&x, &y, &w, &h);
+    engine_draw(r.x + x, r.y + y, w, h);
 }
 
-static void fill_groups(void)
+void on_view_click(FORM *f, CONTROL *c)
 {
-    char b[80];
-    int g, i, row = table_picked(&main_groups, -1);
-    table_clear(&main_groups);
-    for (g = 0; g < NGROUPS; g++)
+    GRECT r;
+    ctl_rect(c, &r);
+    engine_click(r.x + (int)f->x, r.y + (int)f->y);
+}
+
+/* closed while tests run, and open again afterwards */
+void ui_results(int show)
+{
+    static int was;
+    if (show && was)
     {
-        int all = 0, chosen = 0;
-        for (i = 0; i < ntests; i++)
+        form_show(&frm_main);
+        engine_window(frm_main.win);
+    }
+    else if (!show)
+    {
+        was = frm_main.win > 0;
+        if (was)
         {
-            if (tests[i].group == g)
-            {
-                all++;
-                chosen += res[i].sel != 0;
-            }
-        }
-        sprintf(b, "%.24s\t%d/%d", group_name[g], chosen, all);
-        table_add(&main_groups, b, BLACK, g);
-    }
-    table_pick(&main_groups, row < 0 ? group : row, 1);
-    ctl_redraw(&main_groups);
-}
-
-static void fill_tests(void)
-{
-    char b[200];
-    int i;
-    table_clear(&main_list);
-    many = 0;
-    for (i = 0; i < ntests; i++)
-    {
-        if (tests[i].group == group)
-        {
-            row_text(i, b);
-            table_add(&main_list, b, row_color(i), i);
-            shown[many++] = i;
+            form_close(&frm_main);
         }
     }
-    ctl_redraw(&main_list);
-    ctl_redraw(&main_chart);
 }
 
-/* the rows stay where they are, however the user has sorted them */
-static void refresh_tests(void)
-{
-    int row, c, n = table_rows(&main_list);
-    for (row = 0; row < n; row++)
-    {
-        char b[200], *p = b, *q;
-        int i = (int)table_tag(&main_list, row);
-        row_text(i, b);
-        for (c = 0; c < 5; c++)
-        {
-            q = strchr(p, '\t');
-            if (q)
-            {
-                *q = 0;
-            }
-            table_set_cell(&main_list, row, c, p);
-            p = q ? q + 1 : p + strlen(p);
-        }
-        table_color(&main_list, row, row_color(i));
-    }
-    ctl_redraw(&main_list);
-    ctl_redraw(&main_chart);
-}
+/* ---- the machine ---- */
 
 static void fill_info(void)
 {
     char b[200], *q;
     int i;
-    table_clear(&main_info);
+    table_clear(&sysinfo_info);
     for (i = 0; i < nsys; i++)
     {
         if (sysline[i][0] == '#')
         {
-            table_add(&main_info, sysline[i] + 1, BLUE, 0);
+            table_add(&sysinfo_info, sysline[i] + 1, BLUE, 0);
             continue;
         }
         q = strstr(sysline[i], ": ");
@@ -163,67 +105,50 @@ static void fill_info(void)
         {
             sprintf(b, "\t%s", sysline[i]);
         }
-        table_add(&main_info, b, BLACK, 0);
+        table_add(&sysinfo_info, b, BLACK, 0);
     }
-    ctl_redraw(&main_info);
+    ctl_redraw(&sysinfo_info);
 }
 
-/* ---- the line at the bottom, and what can be done now ---- */
+/* ---- what can be done now ---- */
 
 static void tell(void)
 {
-    MENUITEM *at[4];
-    char b[200];
+    static MENUITEM *const at[4] = { &menu_m_base1, &menu_m_base2, &menu_m_base3, &menu_m_base4 };
+    static MENUITEM *const idle[] = { &menu_m_run, &menu_m_all, &menu_m_ten, &menu_m_polite, &menu_m_load, &menu_m_clear, &menu_m_pdf, &menu_m_text, &menu_m_save, &menu_m_compare, &menu_m_desc, NULL };
+    char b[60];
     int i;
-    at[0] = &menu_m_base1;
-    at[1] = &menu_m_base2;
-    at[2] = &menu_m_base3;
-    at[3] = &menu_m_base4;
-    if (busy && *now)
+    for (i = 0; i < 4; i++)
     {
-        strcpy(b, now + (*now == ' '));
-    }
-    else
-    {
-        sprintf(b, "Baseline: %.24s.  Blitter %s.  %s for each test%s", base[active_base].used ? base[active_base].name : "none", blitter_desc(), dur_ticks == 100 ? "0.5 s" : dur_ticks == 200 ? "1 s" : "3 s", long_run ? ", ten times" : "");
-    }
-    ctl_set_text(&main_line, b);
-    for (i = 0; i < MAX_BASE && i < 4; i++)
-    {
-        sprintf(b, "%c: %.28s", 'A' + i, base[i].used ? base[i].name : "-");
+        sprintf(b, "%c: %.28s", 'A' + i, base[i].used ? base[i].name : "(empty)");
         menu_label(at[i], b);
         menu_enable(at[i], base[i].used && !busy);
         menu_check(at[i], base[i].used && i == active_base);
     }
-    menu_enable(&menu_m_run, !busy);
-    menu_enable(&menu_m_all, !busy);
-    menu_enable(&menu_m_stop, busy);
+    for (i = 0; idle[i]; i++)
+    {
+        menu_enable(idle[i], !busy);
+    }
+    menu_enable(&menu_m_blitrep, !busy && engine_can_switch());
     menu_enable(&menu_m_blitter, !busy && engine_can_switch());
-    toolbar_enable(&main_bar, 0, !busy);
-    toolbar_enable(&main_bar, 1, !busy);
-    toolbar_enable(&main_bar, 2, busy);
+    menu_check(&menu_m_blitter, blitter_on);
+    menu_check(&menu_m_short, dur_ticks == 100);
+    menu_check(&menu_m_norm, dur_ticks == 200);
+    menu_check(&menu_m_long, dur_ticks == 600);
+    menu_check(&menu_m_ten, long_run);
+    menu_enable(&menu_m_font, nfonts > 1);
+    menu_check(&menu_m_mouse, mouse_vis);
+    menu_check(&menu_m_polite, polite);
 }
 
 void show_results(void)
 {
-    if (frm_main.win)
-    {
-        refresh_tests();
-        tell();
-    }
+    tell();
 }
 
 void show_test(const char *what)
 {
-    strncpy(now, what, sizeof now - 1);
-    if (*what && cur_run >= 0 && frm_main.win && tests[cur_run].group != group && table_picked(&main_groups, -1) != tests[cur_run].group)
-    {
-        group = tests[cur_run].group;           /* the list follows the measuring */
-        table_pick(&main_groups, -1, 0);
-        table_pick(&main_groups, group, 1);
-        ctl_redraw(&main_groups);
-        fill_tests();
-    }
+    (void)what;
     tell();
 }
 
@@ -250,210 +175,25 @@ void show_progress(int percent, const char *what)
     app_poll();
 }
 
-/* ---- the columns: 1 % is at the bottom, 10000 % at the top, 100 % in the middle ---- */
-
-static int height_of(long percent, int h)       /* a scale of powers of ten, without floating point */
-{
-    static const short tens[] = { 0, 30, 48, 60, 70, 78, 85, 90, 95, 100 };             /* 100 * log10 of 1 to 10 */
-    long v = percent < 1 ? 1 : percent, low;
-    int d = 0, i;
-    while (v >= 100)
-    {
-        v /= 10;
-        d++;
-    }
-    if (v >= 10)
-    {
-        low = v % 10;
-        v /= 10;
-        d++;
-    }
-    else
-    {
-        low = 0;
-    }
-    i = (int)v - 1;
-    d = d * 100 + tens[i] + (tens[i + 1] - tens[i]) * (int)low / 10;
-    return (int)((long)(d > 400 ? 400 : d) * h / 400);
-}
-
-static int chart_step(CONTROL *c, int *w, int *h)
-{
-    GRECT r;
-    ctl_rect(c, &r);
-    *w = r.w;
-    *h = r.h - 2;
-    return many ? (r.w - 48) / many : 1;
-}
-
-void on_chart_draw(FORM *f, CONTROL *c)
-{
-    int w, h, step = chart_step(c, &w, &h), i, line, picked = table_picked(&main_list, -1), base_there = base[active_base].used;
-    long most = 1;
-    (void)f;
-    draw_color(BLACK);
-    if (!many || step < 2)
-    {
-        return;
-    }
-    for (i = 0; i < many; i++)
-    {
-        if (res[shown[i]].state == RS_OK && res[shown[i]].score > most)
-        {
-            most = res[shown[i]].score;
-        }
-    }
-    line = h / 2;
-    draw_color(DARK_GREY);
-    if (base_there)
-    {
-        draw_dash(2);
-        draw_line(40, h / 4, w - 1, h / 4);
-        draw_line(40, h * 3 / 4, w - 1, h * 3 / 4);
-        draw_dash(0);
-        draw_line(40, line, w - 1, line);
-        draw_text(2, h / 4 - draw_text_height() / 2, " 10x");
-        draw_text(2, line - draw_text_height() / 2, "100%");
-        draw_text(2, h * 3 / 4 - draw_text_height() / 2, " 10%");
-    }
-    for (i = 0; i < many; i++)
-    {
-        int t = shown[i], x = 44 + i * step, y, thick = step > 4 ? step - 2 : step - 1;
-        long p = per_cent(t);
-        if (picked >= 0 && table_tag(&main_list, picked) == t)
-        {
-            draw_color(LIGHT_GREY);
-            draw_box(x - 1, 0, thick + 2, h);
-        }
-        if (res[t].state != RS_OK)
-        {
-            continue;
-        }
-        if (p >= 0)
-        {
-            y = h - height_of(p, h);
-            draw_color(p >= 100 ? GREEN : RED);
-            if (draw_colours() < 4)
-            {
-                draw_pattern(p >= 100 ? 0 : 4);
-            }
-            draw_box(x, y < line ? y : line, thick, y < line ? line - y : y > line ? y - line : 1);
-            draw_pattern(0);
-        }
-        else if (!base_there)
-        {
-            y = (int)(res[t].score * (long)h / most);
-            draw_color(BLUE);
-            draw_box(x, h - y, thick, y ? y : 1);
-        }
-    }
-}
-
-void on_chart(FORM *f, CONTROL *c)
-{
-    int w, h, step = chart_step(c, &w, &h), i = step ? ((int)f->x - 44) / step : -1, row;
-    if (i < 0 || i >= many || f->x < 44)
-    {
-        return;
-    }
-    for (row = 0; row < table_rows(&main_list); row++)
-    {
-        if (table_tag(&main_list, row) == shown[i])
-        {
-            table_pick(&main_list, -1, 0);
-            table_pick(&main_list, row, 1);
-            ctl_redraw(&main_list);
-            ctl_redraw(c);
-        }
-    }
-}
-
 /* ---- choosing tests ---- */
-
-static void chosen_again(void)
-{
-    fill_groups();
-    refresh_tests();
-}
-
-void on_groups(FORM *f, CONTROL *c)
-{
-    int row = table_picked(c, -1);
-    (void)f;
-    if (row >= 0 && table_tag(c, row) != group)
-    {
-        group = (int)table_tag(c, row);
-        fill_tests();
-    }
-}
-
-void on_group(FORM *f, CONTROL *c)
-{
-    int i, on = 0;
-    (void)f;
-    (void)c;
-    if (busy)
-    {
-        return;
-    }
-    for (i = 0; i < ntests; i++)
-    {
-        on |= tests[i].group == group && !res[i].sel;
-    }
-    for (i = 0; i < ntests; i++)
-    {
-        if (tests[i].group == group)
-        {
-            res[i].sel = on;
-        }
-    }
-    chosen_again();
-}
-
-void on_test(FORM *f, CONTROL *c)
-{
-    int row, first = table_picked(c, -1), on;
-    (void)f;
-    if (busy || first < 0)
-    {
-        return;
-    }
-    on = !res[table_tag(c, first)].sel;
-    for (row = first; row >= 0; row = table_picked(c, row))
-    {
-        res[table_tag(c, row)].sel = on;
-    }
-    chosen_again();
-}
 
 static void choose(int what)                    /* -1: all, -2: none, or a group */
 {
-    int i;
-    if (busy)
+    if (!busy)
     {
-        return;
+        engine_choose(what);
+        ctl_redraw(&main_view);
     }
-    for (i = 0; i < ntests; i++)
-    {
-        res[i].sel = what == -1 || tests[i].group == what;
-    }
-    chosen_again();
 }
 
-void m_every(FORM *f, CONTROL *c)
-{
-    choose(-1);
-}
-
-void m_none(FORM *f, CONTROL *c)
-{
-    choose(-2);
-}
-
-void m_only(FORM *f, CONTROL *c)
-{
-    choose(group);
-}
+#define DO(name, what) void name(FORM *f, CONTROL *c) { (void)f; (void)c; what; }
+DO(m_every, choose(-1))
+DO(m_none, choose(-2))
+DO(m_g0, choose(GRP_VDI))
+DO(m_g1, choose(GRP_AES))
+DO(m_g2, choose(GRP_ALIGN))
+DO(m_g3, choose(GRP_FULL))
+DO(m_g4, choose(GRP_GDOS))
 
 /* ---- measuring ---- */
 
@@ -480,11 +220,6 @@ void m_all(FORM *f, CONTROL *c)
     {
         engine_run(1);
     }
-}
-
-void m_stop(FORM *f, CONTROL *c)
-{
-    abort_run = 1;
 }
 
 /* ---- files ---- */
@@ -538,7 +273,8 @@ void m_load(FORM *f, CONTROL *c)
         return;
     }
     active_base = slot;
-    show_results();
+    engine_info();
+    results_changed();
 }
 
 void m_save(FORM *f, CONTROL *c)
@@ -584,7 +320,7 @@ void m_pdf(FORM *f, CONTROL *c)
     }
 }
 
-void m_blitter(FORM *f, CONTROL *c)
+void m_blitrep(FORM *f, CONTROL *c)
 {
     char path[160], said[100];
     if (refuse() || !app_yes("This runs the chosen tests twice, without and with the blitter, and compares them in a PDF file. Start?"))
@@ -628,7 +364,8 @@ static void baseline(int i)
     if (base[i].used && !busy)
     {
         active_base = i;
-        show_results();
+        engine_info();
+        results_changed();
     }
 }
 
@@ -657,31 +394,55 @@ void m_clear(FORM *f, CONTROL *c)
     if (!busy)
     {
         baseline_clear();
-        show_results();
+        engine_info();
+        results_changed();
     }
 }
 
-/* ---- the window ---- */
+/* ---- the windows ---- */
 
 void m_results(FORM *f, CONTROL *c)
 {
-    form_show(&frm_main);
-    ctl_set(&main_page, 0);
+    (void)f;
+    (void)c;
+    if (!busy)
+    {
+        form_show(&frm_main);
+        engine_window(frm_main.win);
+    }
 }
 
 void m_machine(FORM *f, CONTROL *c)
 {
-    form_show(&frm_main);
+    (void)f;
+    (void)c;
     sysinfo_collect();
+    form_show(&frm_sysinfo);
     fill_info();
-    ctl_set(&main_page, 1);
+}
+
+/* a window that is closed comes back from the menu */
+void on_window_done(FORM *f, CONTROL *c)
+{
+    (void)c;
+    if (f == &frm_main)
+    {
+        engine_window(0);
+    }
+}
+
+void on_main_size(FORM *f, CONTROL *c)
+{
+    (void)f;
+    (void)c;
+    engine_sized();
 }
 
 void on_bar(FORM *f, CONTROL *c)
 {
-    static const HANDLER does[] = { m_run, m_all, m_stop, NULL, m_load, m_save, m_pdf };
+    static const HANDLER does[] = { m_run, m_all, NULL, m_load, m_save, m_pdf };
     int i = (int)ctl_value(c);
-    if (i >= 0 && i < 7 && does[i])
+    if (i >= 0 && i < 6 && does[i])
     {
         does[i](f, c);
     }
@@ -689,97 +450,106 @@ void on_bar(FORM *f, CONTROL *c)
 
 void on_key(FORM *f, CONTROL *c)
 {
-    if ((f->keycode & 255) == ' ' && table_picked(&main_list, -1) >= 0)
+    static const struct
     {
-        on_test(f, &main_list);
-        f->keycode = 0;
-    }
-    else if ((f->keycode & 255) == 27 && busy)
+        short scan, what;
+    } way[] = { { 0x48, 2 }, { 0x50, 3 }, { 0x49, 0 }, { 0x51, 1 } };
+    int i, scan = f->keycode >> 8 & 255, shift = f->keycode & 255;
+    (void)c;
+    for (i = 0; i < 4; i++)
     {
-        abort_run = 1;
-        f->keycode = 0;
+        if (scan == way[i].scan)
+        {
+            engine_scroll(i < 2 && shift ? i : way[i].what);    /* with Shift a page */
+            f->keycode = 0;
+        }
     }
-}
-
-void on_open(FORM *f, CONTROL *c)
-{
-    fill_groups();
-    fill_tests();
-    fill_info();
-    tell();
-}
-
-void on_main_done(FORM *f, CONTROL *c)
-{
-    abort_run = quit_app = 1;
-    app_quit();
 }
 
 void m_quit(FORM *f, CONTROL *c)
 {
-    on_main_done(f, c);
+    (void)f;
+    (void)c;
+    abort_run = quit_app = 1;
+    app_quit();
 }
 
-/* ---- settings ---- */
+/* ---- options ---- */
 
-void on_setup_open(FORM *f, CONTROL *c)
+static void changed(const char *name, int value)
 {
-    char *b = malloc(MAX_FONTS * 40);
-    int i;
-    ctl_set_text(&setup_name, machine_desc);
-    ctl_set(&setup_length, dur_ticks == 100 ? 0 : dur_ticks == 200 ? 1 : 2);
-    if (b)
-    {
-        *b = 0;
-        for (i = 0; i < nfonts; i++)
-        {
-            strcat(b, i ? "\n" : "");
-            strcat(b, fonts[i].name);
-        }
-        ctl_set_text(&setup_font, b);
-        free(b);
-    }
-    ctl_set(&setup_font, gfont);
-    ctl_enable(&setup_font, nfonts > 1);
-    ctl_set(&setup_ten, long_run);
-    ctl_set(&setup_blitter, blitter_on);
-    ctl_enable(&setup_blitter, engine_can_switch());
-    ctl_set(&setup_mouse, mouse_vis);
-    ctl_set(&setup_polite, polite);
-}
-
-void on_setup_ok(FORM *f, CONTROL *c)
-{
-    static const short ticks[] = { 100, 200, 600 };
-    if (strcmp(ctl_text(&setup_name), machine_desc))
-    {
-        engine_describe(ctl_text(&setup_name));
-        set_setting_text("machine", machine_desc);
-    }
-    dur_ticks = ticks[ctl_value(&setup_length)];
-    engine_font((int)ctl_value(&setup_font));
-    long_run = (short)ctl_value(&setup_ten);
-    mouse_vis = (short)ctl_value(&setup_mouse);
-    polite = (short)ctl_value(&setup_polite);
-    if (engine_can_switch() && ctl_value(&setup_blitter) != blitter_on)
-    {
-        blit_set((short)ctl_value(&setup_blitter));
-    }
-    set_setting_number("ticks", dur_ticks);
-    set_setting_number("ten", long_run);
-    set_setting_number("mouse", mouse_vis);
-    set_setting_number("polite", polite);
-    sysinfo_collect();
-    fill_info();
+    set_setting_number(name, value);
+    engine_info();
     tell();
 }
 
-void m_setup(FORM *f, CONTROL *c)
+static void how_long(int ticks)
 {
-    if (!refuse())
+    dur_ticks = ticks;
+    changed("ticks", ticks);
+}
+
+static void next_font(void)
+{
+    if (nfonts > 1)
     {
-        form_show(&frm_setup);
+        engine_font(gfont + 1);
+        engine_info();
     }
+}
+
+static void switch_blitter(void)
+{
+    if (engine_can_switch() && !busy)
+    {
+        blitter_on = !blitter_on;
+        blit_set(blitter_on);
+        sysinfo_collect();
+        if (frm_sysinfo.win)
+        {
+            fill_info();
+        }
+        engine_info();
+        tell();
+    }
+}
+
+DO(m_short, how_long(100))
+DO(m_norm, how_long(200))
+DO(m_long, how_long(600))
+DO(m_ten, long_run = !long_run; changed("ten", long_run))
+DO(m_mouse, mouse_vis = !mouse_vis; changed("mouse", mouse_vis))
+DO(m_polite, polite = !polite; changed("polite", polite))
+DO(m_font, next_font())
+DO(m_blitter, switch_blitter())
+DO(m_desc, ctl_set_text(&desc_name, machine_desc); form_show(&frm_desc))
+
+void on_desc_ok(FORM *f, CONTROL *c)
+{
+    (void)f;
+    (void)c;
+    engine_describe(ctl_text(&desc_name));
+    set_setting_text("machine", machine_desc);
+    if (frm_sysinfo.win)
+    {
+        fill_info();
+    }
+    if (frm_main.win)
+    {
+        engine_window(frm_main.win);            /* its title has the description */
+    }
+}
+
+/* the results take the left of the screen, the machine the right */
+static void place_windows(void)
+{
+    GRECT d;
+    int w;
+    wind_rect(0, WF_WORKXYWH, &d);
+    w = d.w > 78 * app_cw ? 78 * app_cw : d.w;
+    form_place(&frm_main, d.x, d.y, w, d.h);
+    w = d.w > 82 * app_cw ? 82 * app_cw : d.w - app_cw;
+    form_place(&frm_sysinfo, d.x + d.w - w, d.y + d.h / 4, w, d.h * 3 / 4);
 }
 
 void app_start(void)
@@ -797,5 +567,7 @@ void app_start(void)
     polite = (short)setting_number("polite", polite);
     engine_describe(setting_text("machine", ""));
     ctl_set_text(&about_version, "Version " APP_VERSION);
-    form_show(&frm_main);
+    place_windows();
+    m_results(NULL, NULL);
+    tell();
 }

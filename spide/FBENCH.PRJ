@@ -10,7 +10,8 @@ multitask 1
 init app_start
 with hints keyboard themes looks glass
 file "MAIN.FRM"
-file "SETUP.FRM"
+file "INFO.FRM"
+file "DESC.FRM"
 file "PROGRESS.FRM"
 file "ABOUT.FRM"
 file "MAIN.C"
@@ -24,34 +25,50 @@ file "CPU.C"
 file "REFBASE.C"
 file "FBREXX.C"
 menu "File"
- item "Load a baseline...\t^O" click=m_load
  item "Save profile...\t^S" click=m_save
+ item "Export report...\t^E" click=m_text
+ item "Results report (PDF)..." click=m_pdf
  line
- item "Report as text...\t^E" click=m_text
- item "Report as PDF...\t^P" click=m_pdf
- item "Blitter report..." click=m_blitter
- item "Compare a folder..." click=m_compare
+ item "Blitter report (PDF)..." click=m_blitrep
+ item "Compare folder (PDF)..." click=m_compare
  line
  item "Quit\t^Q" click=m_quit
 menu "Tests"
- item "Run the chosen\t^R" click=m_run
- item "Run all\t^A" click=m_all
- item "Stop" click=m_stop
+ item "Run all tests\t^A" click=m_all
+ item "Run selected\t^R" click=m_run
  line
- item "Choose all" click=m_every
- item "Choose none" click=m_none
- item "Only this group\t^G" click=m_only
+ item "Select all" click=m_every
+ item "Select none" click=m_none
+ item "Select VDI only" click=m_g0
+ item "Select AES only" click=m_g1
+ item "Select alignment only" click=m_g2
+ item "Select full-screen only" click=m_g3
+ item "Select GDOS only" click=m_g4
 menu "Baseline"
+ item "Load baseline...\t^O" click=m_load
+ item "Clear baselines" click=m_clear
+ line
  item "A" click=m_base1
  item "B" click=m_base2
  item "C" click=m_base3
  item "D" click=m_base4
+menu "Options"
+ item "Machine description..." click=m_desc
  line
- item "Clear" click=m_clear
+ item "Blitter enabled\t^B" click=m_blitter
+ line
+ item "Duration: 0.5 s" click=m_short
+ item "Duration: 1 s" click=m_norm
+ item "Duration: 3 s" click=m_long
+ item "Long run (10 runs)" click=m_ten
+ line
+ item "Next GDOS font\t^F" click=m_font
+ line
+ item "Mouse visible in tests" click=m_mouse
+ item "Stay in background" click=m_polite
 menu "Window"
- item "Results\tF1" click=m_results
- item "Machine\t^I" click=m_machine
- item "Settings...\tF2" click=m_setup
+ item "Results window" click=m_results
+ item "System info\t^I" click=m_machine
  line
  item "Theme..." click=theme_choose
  item "Show hints" click=hints_menu

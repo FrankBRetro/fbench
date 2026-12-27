@@ -49,31 +49,36 @@ class Tests(App):
     def go(self, script, **env):                # EMU_LOOSE: a benchmark copies what it likes, and time goes by
         return self.run_(script, limit=60000, EMU_LOOSE=1, EMU_COLOURS=256, **env)
 
-    def test_choose(self):
-        self.go('expect Line, 2 points\nexpect 39/39\nclicktext Dashed\nkey Space\nidle\nexpect 38/39\nclicktext AES windows\nidle\nexpect Window create\nclicktext AES windows 2\nidle\nexpect 0/26\nmenu Tests|Choose none\nidle\nabsent 38/39\nmenu Tests|Choose all\nidle\nexpect 26/26\nkey ^Q\n')
+    def test_choose(self):                      # as in the other FBench: a click on a test, or on the bar of a group
+        self.go('expect Line, 2 points\nexpect (39 of 39 selected)\nclicktext Dashed\nidle\nexpect (38 of 39\nclicktext VDI primitives\nidle\nexpect (39 of 39\nmenu Tests|Select AES\nidle\nexpect (0 of 39\nmessage 24 1\nidle\nmenu Tests|Select all\nidle\nkey Home\nkey ^Q\n')
 
-    def test_run(self):                         # the measuring of the FBench above, in this one's window; the report is its report too
-        out = self.go('expect Line, 2 points\nmenu Tests|Choose none\nclicktext Line, 2\nkey Space\nclicktext Dashed\nkey Space\nkey ^R\nidle\nexpect 591.0\nshot a.ppm\nkey ^E\nkey Esc\ntype R.TXT\nkey Return\nidle\nkey ^S\nkey Esc\ntype M.FBP\nkey Return\nidle\nkey ^P\nkey Esc\ntype R.PDF\nkey Return\nidle\nkey ^Q\n')
+    def test_run(self):                         # the results are out of the way while it measures, and come back; the report is that of the FBench above
+        out = self.go('expect Line, 2 points\nmenu Tests|Select none\nclicktext Line, 2\nclicktext Dashed\nkey ^R\nidle 2\nexpect 591.0\nshot a.ppm\nkey ^E\nkey Esc\ntype R.TXT\nkey Return\nidle\nkey ^S\nkey Esc\ntype M.FBP\nkey Return\nidle\nmenu File|Results report\nkey Esc\ntype R.PDF\nkey Return\nidle\nkey ^Q\n')
         t = self.get('R.TXT'); self.assertIn('591.0', t); self.assertIn('Line, 2 points', t)
         self.assertIn('VDI.DASHLN', self.get('M.FBP')); self.assertTrue(self.get('R.PDF', None).startswith(b'%PDF'))
 
     def test_groups(self):                      # every kind of test, one of each sort at least, and on every screen
-        for g in 'VDI prim', 'AES win', 'Alignment', 'Full-', 'GDOS f':
+        for g in 'VDI', 'AES', 'alignment', 'full-screen', 'GDOS':
             with self.subTest(g):
-                self.go('expect Line, 2 points\nclicktext %s\nidle\nmenu Tests|Only\nkey ^R\nidle\nexpect 591.0\nabsent failed\nkey ^Q\n' % g)
+                self.go('expect Line, 2 points\nmenu Tests|Select %s\nkey ^R\nidle 2\nabsent failed\nkey ^E\nkey Esc\ntype R.TXT\nkey Return\nidle\nkey ^Q\n' % g)
+                self.assertIn('591.0', self.get('R.TXT'))
+                self.assertNotIn('failed', self.get('R.TXT'))
         for env in self.MODES:
             self.run_('expect Line, 2 points\nshot b.ppm\nkey ^I\nidle\nexpect Operating system\nshot c.ppm\nkey ^Q\n', EMU_LOOSE=1, **env)
 
-    def test_stop(self):                        # Escape, or the window's Stop
-        self.go('expect Line, 2 points\nkey ^A\nduring key Esc\nidle\nexpect Baseline:\nkey ^Q\n')
+    def test_stop(self):                        # Escape
+        self.go('expect Line, 2 points\nkey ^A\nduring key Esc\nidle\nexpect Baselines:1\nkey ^Q\n')
+
+    def test_windows(self):                     # the results and the machine have windows of their own, and come back from the menu
+        self.go('expect Line, 2 points\nkey ^U\nidle\nabsent Line, 2 points\nkey ^I\nidle\nexpect Operating system\nmenu Window|Results\nidle\nexpect Line, 2 points\nkey ^Q\n')
 
     def test_baseline(self):
-        self.go('expect Baseline: STE TOS\nkey ^R\nidle\nkey ^S\nkey Esc\ntype M.FBP\nkey Return\nidle\nkey ^O\ntype M.FBP\nkey Return\nidle\nabsent Baseline: STE TOS\nmenu Baseline|A:\nidle\nexpect Baseline: STE TOS\nmenu Baseline|B:\nidle\nmenu Baseline|Clear\nidle\nmenu File|Compare\ntype M.FBP\nkey Return\nexpect COMPARE.PDF\nkey Return\nkey ^Q\n')
+        self.go('expect vs A: STE TOS\nmenu Tests|Select none\nclicktext Line, 2\nkey ^R\nidle 2\nkey ^S\nkey Esc\ntype M.FBP\nkey Return\nidle\nkey ^O\ntype M.FBP\nkey Return\nidle\nexpect vs B:\nexpect Baselines:2\nmenu Baseline|A:\nidle\nexpect vs A: STE TOS\nmenu Baseline|B:\nidle\nmenu Baseline|Clear\nidle\nexpect Baselines:1\nmenu File|Compare\ntype M.FBP\nkey Return\nexpect COMPARE.PDF\nkey Return\nkey ^Q\n')
         self.assertTrue(self.there('COMPARE.PDF'))
 
-    def test_settings(self):
-        self.go('key F2\nexpect A second\nshot d.ppm\ntype Falcon\nclicktext ten times\nkey Return\nidle\nexpect ten times\nkey ^I\nidle\nexpect Falcon\nkey ^Q\n')
-        self.go('expect ten times\nkey ^Q\n'); self.assertIn('Falcon', self.get('FBENCH.INF'))
+    def test_options(self):
+        self.go('expect Time:1s\nmenu Options|Duration: 3\nidle\nexpect Time:3s\nmenu Options|Long run\nmenu Options|Machine\nidle\nshot d.ppm\ntype Falcon\nkey Return\nidle\nexpect - Falcon\nkey ^I\nidle\nexpect Falcon\nkey ^Q\n')
+        self.go('expect Time:3s\nexpect - Falcon\nkey ^Q\n'); self.assertIn('ten=1', self.get('FBENCH.INF'))
 
     def test_port(self):                        # the commands of the other FBench
         self.go('expect Line, 2 points\nrexx 0 VERSION\nresult Fbench 1.4\nrexx 0 RUN VDI.PLINE2 AES.WGET\nresult =2\nrexx 0 SCORE VDI.PLINE2\nresult 591.0\nrexx 10 RUN NOTHING\nrexx 0 FLOW Letters\nrexx 0 FLOWSTART\nrexx 0 FLOWSTEP open\nrexx 0 FLOWSTOP\nrexx 0 FLOWVALUE cpu 12.5 %\nrexx 0 FLOWREPORT F.TXT\nrexx 0 FLOWREPORT F.PDF\nrexx 0 LABEL VDI.PLINE2 A short line\nidle\nexpect A short line\nrexx 0 GET bar\nrexx 0 QUIT\n', EMU_REXX=1)
