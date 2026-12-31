@@ -778,6 +778,27 @@ void win_redraw_all(WIN *w)
     win_redraw(w, &work);
 }
 
+/*
+ * A window has another size: all of it is drawn, once.  Atari's AES sends a
+ * WM_REDRAW if it has grown but not if it has shrunk, others always do.  So
+ * wait for that, and draw at once when no message is there.
+ */
+static WIN *resized;
+
+static void win_resized(WIN *w)
+{
+    if (resized && resized != w) win_redraw_all(resized);
+    resized = w;
+}
+
+static void win_resized_draw(void)
+{
+    WIN *w = resized;
+
+    resized = 0;
+    win_redraw_all(w);
+}
+
 static short win_visible_rows(WIN *w)
 {
     GRECT work;
@@ -1607,7 +1628,8 @@ static void handle_message(short *msg)
         break;
     case WM_REDRAW:
         r.g_x = msg[4]; r.g_y = msg[5]; r.g_w = msg[6]; r.g_h = msg[7];
-        win_redraw(w, &r);
+        if (w && w == resized) win_resized_draw();
+        else win_redraw(w, &r);
         break;
     case WM_TOPPED:
     case WM_NEWTOP:
@@ -1630,7 +1652,7 @@ static void handle_message(short *msg)
         wind_set_grect(w->h, WF_CURRXYWH, &r);
         w->cur = r;
         win_sliders(w);
-        if (msg[0] == WM_SIZED) win_redraw_all(w);
+        if (msg[0] == WM_SIZED) win_resized(w);
         break;
     case WM_FULLED:
         if (!w || busy) break;
@@ -1645,7 +1667,7 @@ static void handle_message(short *msg)
             if (f.g_w <= 0) break;
             wind_set_grect(w->h, WF_CURRXYWH, &f);
             win_sliders(w);
-            win_redraw_all(w);
+            win_resized(w);
         }
         break;
     case WM_ARROWED:
@@ -1749,6 +1771,7 @@ void drain_events(void)
         }
         if ((ev & MU_KEYBD) && (key & 0xff) == 0x1b) abort_run = 1;
     } while ((ev & (MU_MESAG | MU_KEYBD)) && ++guard < 64);
+    if (resized) win_resized_draw();
 }
 
 static void event_loop(void)
@@ -1760,10 +1783,12 @@ static void event_loop(void)
 #ifndef PCGEM
         if (rxs_pending(fb_port)) tm = MU_TIMER;        /* script commands kept */
 #endif
+        if (resized) tm = MU_TIMER;
         ev = evnt_multi(MU_MESAG | MU_KEYBD | MU_BUTTON | tm,
                         2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
                         msg, 0L, &mx, &my, &mb, &ks, &key, &clicks);
         if (ev & MU_MESAG)  handle_message(msg);
+        else if (resized)   win_resized_draw();
         if (ev & MU_KEYBD)  do_key(key, ks);
         if (ev & MU_BUTTON) handle_click(mx, my);
 #ifndef PCGEM
