@@ -91,6 +91,10 @@ static const char *country_name(short c)
 static const char *machine_name(void)
 {
     long v;
+#ifdef __SPRINT__
+    (void)v;
+    return "PC (SpriNTtoDOS)";
+#endif
     if (!cookie(CK('_','M','C','H'), &v)) return "ST (no _MCH cookie)";
     switch ((short)(v >> 16)) {
     case 0: return "ST / Mega ST";
@@ -154,6 +158,12 @@ void sysinfo_short(char *buf, short len)
     sprintf(t, "PC %s DOS %d.%02d GEM %x.%02x %dx%d %dc",
             cpu_name(), _osmajor, _osminor, pg_aes_version >> 8, pg_aes_version & 0xff,
             scr_w, scr_h, ncolors);
+#elif defined(__SPRINT__)
+    {
+        long gemdos_call(int number, const char *kinds, ...);
+        long n = gemdos_call(0x1f6, "ww", 6, -1);       /* how many processors there are */
+        sprintf(t, "PC, 32 bit, %ld processor%s, SpriNTtoDOS %dx%d %dc", n > 0 ? n : 1L, n > 1 ? "s" : "", scr_w, scr_h, ncolors);
+    }
 #else
     Supexec(read_sys);          /* low memory: supervisor only */
     sprintf(t, "%s 680%02ld TOS %x.%02x %dx%d %dc blit %s",
@@ -183,6 +193,9 @@ void sysinfo_collect(void)
     add("#Machine");
     add("Description     : %s", machine_desc[0] ? machine_desc : "(not set - Options menu)");
     add("Machine type    : %s", machine_name());
+#ifdef __SPRINT__
+    add("CPU             : x86, 32 bit");
+#else
     {
         long ck = -1;
         if (cookie(CK('_','C','P','U'), &v)) ck = v;
@@ -191,6 +204,7 @@ void sysinfo_collect(void)
         else
             add("CPU             : 680%02ld (probed; _CPU cookie says 680%02ld)", cpu_type, ck);
     }
+#endif
     if (cookie(CK('_','F','P','U'), &v)) {
         if ((v >> 16) == 0) add("FPU             : none");
         else                add("FPU             : present ($%08lx)", v);
