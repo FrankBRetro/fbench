@@ -53,6 +53,12 @@ long hz200(void)
     return (long)(uclock() * 200 / UCLOCKS_PER_SEC);
 }
 #else
+#ifdef __LP64__                 /* in the Mac's own code: TICKS200 is from SpIDE's tos.h */
+long hz200(void)
+{
+    return TICKS200;
+}
+#else
 static long hz_tmp;
 static long rd_hz(void) { hz_tmp = *(volatile long *)0x4baL; return 0; }
 
@@ -61,6 +67,7 @@ long hz200(void)
     Supexec(rd_hz);
     return hz_tmp;
 }
+#endif
 #endif
 
 /* returns operations per second x 10, or -1 on failure */

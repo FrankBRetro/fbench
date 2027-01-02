@@ -16,10 +16,31 @@ static unsigned long  sv_tosdate, sv_phystop, sv_ramtop, sv_ramvalid;
 static long  jar_id[64], jar_val[64];
 static short njar;
 
+#ifdef __LP64__
+#include <sprint64.h>
+#endif
+
 static long read_sys(void)
 {
 #ifdef PCGEM
     njar = 0; nvdi_ver = 0;     /* no ROM header or cookie jar on the PC */
+    return 0;
+#elif defined(__LP64__)         /* in the Mac's own code: what the machine has is read with sprint64.h */
+    unsigned char *sb = nv_ptr(nv_long(nv_ptr(0x4f2)));
+    int *jar;
+
+    sb = nv_ptr(nv_long(sb + 8));
+    sv_tosver  = nv_word(sb + 2);
+    sv_tosdate = nv_long(sb + 24) & 0xffffffffUL;
+    sv_conf    = nv_word(sb + 28);
+    sv_phystop = nv_long(nv_ptr(0x42e)) & 0xffffffffUL;
+    sv_ramtop  = nv_long(nv_ptr(0x5a4)) & 0xffffffffUL;
+    sv_ramvalid= nv_long(nv_ptr(0x5a8)) & 0xffffffffUL;
+    njar = 0; nvdi_ver = 0;
+    for (jar = nv_ptr(nv_long(nv_ptr(0x5a0))); jar && *jar && njar < 64; jar += 2) {
+        jar_id[njar] = nv_long(jar);
+        jar_val[njar++] = nv_long(jar + 1);
+    }
     return 0;
 #else
     unsigned char *sb = *(unsigned char **)0x4f2L;
